@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Корзина и расчет | СтройБаза</title>
+    <link rel="icon" type="image/svg+xml" href="logo.svg">
+    <link rel="stylesheet" href="style.css?v=6C3BE0A7">
+    <script src="js/api.js" defer></script>
+    <script src="js/auth.js?v=40321907" defer></script>
+    <script src="js/currency.js" defer></script>
+    <script src="js/validation.js" defer></script>
+    <script src="js/calculator.js" defer></script>
+    <script src="js/cart.js" defer></script>
+</head>
+<body>
+<header>
+    <div class="logo">
+        <a href="index.html"><img src="logo.svg" alt="Логотип СтройБаза" width="40" height="40">СтройБаза</a>
+    </div>
+    <nav aria-label="Основная навигация">
+        <ul>
+            <li><a href="index.html">Главная</a></li>
+            <li><a href="catalog.html">Каталог</a></li>
+            <li><a href="cart.html" aria-current="page">Корзина</a></li>
+            <li><a href="contacts.html">Контакты</a></li>
+        </ul>
+        <div id="auth-slot" class="auth-slot"><a href="login.html">Войти</a></div>
+        </nav>
+</header>
+
+<main>
+    <h1>Корзина и калькулятор материалов</h1>
+
+    <section class="cart-section" aria-labelledby="cart-title">
+        <h2 id="cart-title">Выбранные товары</h2>
+        <p id="cart-status" class="rates-status" aria-live="polite"></p>
+
+        <div id="cart-auth" class="form-status is-error" hidden>
+            Чтобы просматривать корзину, нужно войти в аккаунт.
+            <a href="login.html?next=cart.html">Войти</a> ·
+            <a href="register.html">Регистрация</a>
+        </div>
+
+        <div id="cart-error" class="form-status is-error" hidden>
+            <p id="cart-error-text"></p>
+            <button type="button" id="cart-retry" class="btn">Повторить загрузку</button>
+        </div>
+
+        <div id="cart-empty" hidden>
+            <p>Ваша корзина пуста. Добавьте материалы из каталога.</p>
+            <a class="btn" href="catalog.html">Перейти в каталог</a>
+        </div>
+
+        <div id="cart-table-wrap">
+            <table class="cart-table">
+                <thead>
+                <tr><th>Товар</th><th>Цена</th><th>Количество</th><th>Сумма</th></tr>
+                </thead>
+                <tbody id="cart-body"></tbody>
+                <tfoot>
+                <tr>
+                    <td colspan="3" class="total-label">Итоговая сумма:</td>
+                    <td><strong id="cart-total">0 ₽</strong></td>
+                </tr>
+                </tfoot>
+            </table>
+        </div>
+
+        <div class="cart-actions">
+            <button type="button" id="checkout-btn" class="btn" disabled>Оформить заказ</button>
+        </div>
+        <p id="order-success" class="form-status" hidden></p>
+    </section>
+
+    <section class="orders-section" id="orders-section" aria-labelledby="orders-title" hidden>
+        <h2 id="orders-title">Мои заказы</h2>
+        <p id="orders-empty" class="rates-status" hidden>Заказов пока нет.</p>
+        <ul id="orders-list" class="orders-list"></ul>
+    </section>
+
+    <section id="calculator" class="calculator-section" aria-labelledby="calc-title">
+        <h2 id="calc-title">Калькулятор расхода по площади</h2>
+        <p>Рассчитайте необходимое количество штукатурки (расход: 10 кг на 1 м² при слое 1 см, мешок 30 кг по 400 ₽).</p>
+        <form id="calc-form" class="calc-form" novalidate>
+            <label for="area">Площадь стен (м²):</label>
+            <input type="number" id="area" name="area" step="0.1" min="1" max="1000" required>
+            <span id="area-error" class="field-error"></span>
+            <label for="thickness">Толщина слоя (см):</label>
+            <input type="number" id="thickness" name="thickness" step="0.1" min="0.5" max="5" required>
+            <span id="thickness-error" class="field-error"></span>
+            <input type="submit" value="Рассчитать">
+        </form>
+        <div id="calc-result" class="calc-result" aria-live="polite">Результат расчета появится здесь.</div>
+    </section>
+</main>
+
+<footer>© 2026 СтройБаза. Все права защищены.</footer>
+
+<div id="toast" class="toast" role="status" hidden>
+    <span id="toast-text"></span>
+    <button type="button" id="toast-undo" class="toast-undo" hidden>Вернуть</button>
+</div>
+
+<dialog id="checkout-dialog" class="checkout-dialog" aria-labelledby="checkout-title">
+    <h2 id="checkout-title">Подтверждение заказа</h2>
+    <ul id="checkout-summary" class="checkout-summary"></ul>
+    <p class="checkout-total">Итого: <strong id="checkout-total"></strong></p>
+    <p id="checkout-error" class="field-error" hidden></p>
+    <div class="dialog-actions">
+        <button type="button" id="checkout-cancel" class="btn btn-ghost">Отмена</button>
+        <button type="button" id="checkout-confirm" class="btn">Подтвердить заказ</button>
+    </div>
+</dialog>
+</body>
+</html>

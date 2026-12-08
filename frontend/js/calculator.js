@@ -1,0 +1,103 @@
+// Калькулятор расхода гипсовой штукатурки (страница корзины).
+
+const CONSUMPTION_KG_PER_M2_PER_CM = 10;
+const BAG_WEIGHT_KG = 30;
+const BAG_PRICE_RUB = 400;
+
+const AREA_LIMITS = { min: 1, max: 1000 };
+const THICKNESS_LIMITS = { min: 0.5, max: 5 };
+
+// Возвращает число или null, если значение некорректно (и тогда показывает ошибку у поля).
+function readNumberField(input, fieldName, limits, unit) {
+    const value = input.valueAsNumber;
+
+    if (Number.isNaN(value)) {
+        showFieldError(input, 'Введите ' + fieldName + ' числом.');
+        return null;
+    }
+    if (value < limits.min || value > limits.max) {
+        showFieldError(input, fieldName[0].toUpperCase() + fieldName.slice(1) +
+            ' должна быть от ' + limits.min + ' до ' + limits.max + ' ' + unit + '.');
+        return null;
+    }
+    return value;
+}
+
+function calculatePlaster(areaM2, thicknessCm) {
+    const kgPerM2 = thicknessCm * CONSUMPTION_KG_PER_M2_PER_CM;
+    const totalKg = areaM2 * kgPerM2;
+    const bagsExact = totalKg / BAG_WEIGHT_KG;
+    const bags = Math.ceil(bagsExact);
+    return { areaM2, thicknessCm, kgPerM2, totalKg, bagsExact, bags, costRub: bags * BAG_PRICE_RUB };
+}
+
+function formatNumber(value) {
+    return new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 2 }).format(value);
+}
+
+// Шаги расчёта: формула, подстановка чисел и результат каждого действия.
+function buildCalculationSteps(r) {
+    return [
+        'Расход на 1 м² при слое ' + formatNumber(r.thicknessCm) + ' см: ' +
+            CONSUMPTION_KG_PER_M2_PER_CM + ' кг × ' + formatNumber(r.thicknessCm) + ' см = ' +
+            formatNumber(r.kgPerM2) + ' кг/м².',
+        'Всего штукатурки на всю площадь: ' + formatNumber(r.kgPerM2) + ' кг/м² × ' +
+            formatNumber(r.areaM2) + ' м² = ' + formatNumber(r.totalKg) + ' кг.',
+        'Количество мешков: ' + formatNumber(r.totalKg) + ' кг ÷ ' + BAG_WEIGHT_KG + ' кг = ' +
+            formatNumber(r.bagsExact) + ', округляем вверх до ' + r.bags + '.',
+        'Стоимость: ' + r.bags + ' (число мешков) × ' + formatPrice(BAG_PRICE_RUB, 'RUB') +
+            ' (цена мешка) = ' + formatPrice(r.costRub, 'RUB') + '.',
+    ];
+}
+
+function showCalculationResult(container, result) {
+    const summary = document.createElement('p');
+    summary.textContent = 'Потребуется около ' + Math.ceil(result.totalKg) + ' кг штукатурки. ' +
+        'Мешков по ' + BAG_WEIGHT_KG + ' кг: ' + result.bags + '. ' +
+        'Стоимость: ' + formatPrice(result.costRub, 'RUB') + '.';
+
+    const title = document.createElement('p');
+    title.className = 'calc-steps-title';
+    title.textContent = 'Как получен результат:';
+
+    const steps = document.createElement('ol');
+    steps.className = 'calc-steps';
+    buildCalculationSteps(result).forEach((text) => {
+        const item = document.createElement('li');
+        item.textContent = text;
+        steps.appendChild(item);
+    });
+
+    const note = document.createElement('p');
+    note.className = 'calc-note';
+    note.textContent = 'Мешки продаются целыми, поэтому количество округляется вверх: небольшой запас лучше нехватки.';
+
+    container.replaceChildren(summary, title, steps, note);
+}
+
+function initCalculator() {
+    const form = document.getElementById('calc-form');
+    const areaInput = document.getElementById('area');
+    const thicknessInput = document.getElementById('thickness');
+    const resultBox = document.getElementById('calc-result');
+
+    clearErrorOnInput(form);
+
+    form.addEventListener('submit', (event) => {
+        event.preventDefault();
+        clearFieldError(areaInput);
+        clearFieldError(thicknessInput);
+
+        const area = readNumberField(areaInput, 'площадь', AREA_LIMITS, 'м²');
+        const thickness = readNumberField(thicknessInput, 'толщина слоя', THICKNESS_LIMITS, 'см');
+
+        if (area === null || thickness === null) {
+            resultBox.textContent = 'Исправьте ошибки в форме, чтобы получить расчёт.';
+            focusFirstInvalidField(form);
+            return;
+        }
+        showCalculationResult(resultBox, calculatePlaster(area, thickness));
+    });
+}
+
+document.addEventListener('DOMContentLoaded', initCalculator);

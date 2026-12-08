@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Вход | СтройБаза</title>
+    <link rel="stylesheet" href="style.css?v=6C3BE0A7">
+</head>
+<body>
+    <header>
+        <div class="logo"><a href="index.html"><img src="logo.svg" alt="Логотип СтройБаза" width="40" height="40"><span>СтройБаза</span></a></div>
+        <nav aria-label="Главное меню">
+            <ul>
+                <li><a href="index.html">Главная</a></li>
+                <li><a href="catalog.html">Каталог</a></li>
+                <li><a href="cart.html">Корзина</a></li>
+                <li><a href="contacts.html">Контакты</a></li>
+            </ul>
+            <div id="auth-slot" class="auth-slot"><a href="login.html">Войти</a></div>
+        </nav>
+    </header>
+
+    <main>
+        <h1>Вход в личный кабинет</h1>
+        <p class="slogan">Войдите, чтобы видеть свою корзину и оформлять заказы.</p>
+
+        <section class="contact-form-section">
+            <h2>Вход</h2>
+            <form id="login-form" novalidate>
+                <label for="login-email">Email:</label>
+                <input type="email" id="login-email" name="email" required autocomplete="email">
+                <span class="field-error" id="login-email-error"></span>
+
+                <label for="login-password">Пароль:</label>
+                <input type="password" id="login-password" name="password" required autocomplete="current-password">
+                <span class="field-error" id="login-password-error"></span>
+
+                <button type="submit" class="btn">Войти</button>
+            </form>
+            <p class="form-status is-error" id="login-status" role="status" hidden></p>
+            <p>Нет аккаунта? <a href="register.html">Зарегистрироваться</a></p>
+        </section>
+    </main>
+
+    <footer>
+        <p>&copy; 2026 СтройБаза. Все права защищены.</p>
+    </footer>
+    <script src="js/api.js" defer></script>
+    <script src="js/auth.js?v=40321907" defer></script>
+</body>
+</html>

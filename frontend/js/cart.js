@@ -1,0 +1,322 @@
+// Корзина: состояния загрузки/ошибки/пусто/без-входа, степперы количества,
+// удаление с отменой, оформление заказа и история заказов.
+(() => {
+    'use strict';
+    if (window.__stroybaseCart) return;
+    window.__stroybaseCart = true;
+
+    const state = { items: [], orders: [], auth: false, error: null, loading: true };
+    const syncTimers = new Map();
+    const orderDetails = new Map();
+    let els = {};
+    let toastTimer = null;
+    let undoAction = null;
+    let checkoutBusy = false;
+
+    const rub = (n) => formatPrice(n, 'RUB');
+    const total = () => state.items.reduce((s, i) => s + i.price * i.quantity, 0);
+
+    function boot() {
+        els = {
+            status: document.getElementById('cart-status'),
+            auth: document.getElementById('cart-auth'),
+            error: document.getElementById('cart-error'),
+            errorText: document.getElementById('cart-error-text'),
+            retry: document.getElementById('cart-retry'),
+            empty: document.getElementById('cart-empty'),
+            tableWrap: document.getElementById('cart-table-wrap'),
+            body: document.getElementById('cart-body'),
+            total: document.getElementById('cart-total'),
+            checkout: document.getElementById('checkout-btn'),
+            success: document.getElementById('order-success'),
+            ordersSection: document.getElementById('orders-section'),
+            ordersList: document.getElementById('orders-list'),
+            ordersEmpty: document.getElementById('orders-empty'),
+            toast: document.getElementById('toast'),
+            toastText: document.getElementById('toast-text'),
+            toastUndo: document.getElementById('toast-undo'),
+            dialog: document.getElementById('checkout-dialog'),
+            summary: document.getElementById('checkout-summary'),
+            dialogTotal: document.getElementById('checkout-total'),
+            dialogError: document.getElementById('checkout-error'),
+            confirm: document.getElementById('checkout-confirm'),
+            cancel: document.getElementById('checkout-cancel'),
+        };
+        if (!els.body || !els.checkout) return;
+
+        els.retry.addEventListener('click', loadCart);
+        els.checkout.addEventListener('click', openCheckout);
+        els.cancel.addEventListener('click', () => els.dialog.close());
+        els.confirm.addEventListener('click', confirmOrder);
+        els.toastUndo.addEventListener('click', async () => {
+            const action = undoAction;
+            hideToast();
+            if (action) await action();
+        });
+        els.body.addEventListener('click', onTableClick);
+        els.body.addEventListener('change', onTableChange);
+        els.ordersList.addEventListener('click', onOrderClick);
+
+        loadCart();
+        loadOrders();
+    }
+
+    // ---------- Загрузка и рендер ----------
+    async function loadCart() {
+        state.loading = true; state.error = null; state.auth = false;
+        render();
+        try {
+            const data = await apiFetch('/api/cart');
+            state.items = data.items || [];
+        } catch (e) {
+            state.items = [];
+            if (e.message === 'Требуется вход') state.auth = true;
+            else state.error = e.message;
+        } finally {
+            state.loading = false;
+            render();
+        }
+    }
+
+    function render() {
+        const { loading, auth, error, items } = state;
+        const empty = !loading && !auth && !error && items.length === 0;
+        els.auth.hidden = !auth;
+        els.error.hidden = !error;
+        if (error) els.errorText.textContent = error;
+        els.empty.hidden = !empty;
+        els.tableWrap.hidden = auth || !!error || empty;
+        els.checkout.disabled = loading || auth || !!error || empty;
+        els.status.textContent = loading ? 'Загружаем корзину…' : (auth ? '' : 'Позиций: ' + items.length);
+        if (loading) renderSkeleton(); else renderRows();
+        updateTotal();
+    }
+
+    function renderSkeleton() {
+        const widths = ['60%', '40%', '70%', '45%'];
+        els.body.innerHTML = Array.from({ length: 3 }, () =>
+            '<tr class="skeleton-row">' + widths.map(w =>
+                `<td><span class="skeleton" style="width:${w}"></span></td>`).join('') + '</tr>'
+        ).join('');
+    }
+
+    function renderRows() {
+        els.body.innerHTML = state.items.map(item => `
+            <tr data-id="${item.product_id}">
+                <td class="cell-name" data-label="Товар">${escapeHtml(item.name)}</td>
+                <td data-label="Цена">${rub(item.price)}</td>
+                <td data-label="Количество">
+                    <div class="qty-stepper">
+                        <button type="button" class="qty-btn" data-action="dec" aria-label="Уменьшить количество: ${escapeHtml(item.name)}">−</button>
+                        <input class="cart-qty-input" type="number" min="1" max="999" value="${item.quantity}" data-id="${item.product_id}" aria-label="Количество: ${escapeHtml(item.name)}">
+                        <button type="button" class="qty-btn" data-action="inc" aria-label="Увеличить количество: ${escapeHtml(item.name)}">+</button>
+                    </div>
+                </td>
+                <td data-label="Сумма" class="cell-total">
+                    <span class="item-total">${rub(item.price * item.quantity)}</span>
+                    <button type="button" class="btn-icon remove-item" data-action="remove" aria-label="Удалить: ${escapeHtml(item.name)}" title="Удалить">✕</button>
+                </td>
+            </tr>`).join('');
+    }
+
+    function updateTotal(bump = false) {
+        els.total.textContent = rub(total());
+        if (bump) {
+            els.total.classList.remove('bump');
+            void els.total.offsetWidth;
+            els.total.classList.add('bump');
+        }
+    }
+
+    // ---------- Количество ----------
+    function onTableClick(event) {
+        const btn = event.target.closest('[data-action]');
+        if (!btn) return;
+        const id = Number(btn.closest('tr').dataset.id);
+        const item = state.items.find(i => i.product_id === id);
+        if (!item) return;
+        if (btn.dataset.action === 'dec') setQty(id, item.quantity - 1);
+        else if (btn.dataset.action === 'inc') setQty(id, item.quantity + 1);
+        else if (btn.dataset.action === 'remove') removeItem(id);
+    }
+
+    function onTableChange(event) {
+        if (!event.target.matches('.cart-qty-input')) return;
+        setQty(Number(event.target.dataset.id), Number(event.target.value) || 1);
+    }
+
+    function setQty(id, qty) {
+        qty = Math.min(999, Math.max(1, Math.round(qty)));
+        const item = state.items.find(i => i.product_id === id);
+        if (!item) return;
+        if (item.quantity === qty) { renderRows(); return; }
+        item.quantity = qty;
+        const row = els.body.querySelector(`tr[data-id="${id}"]`);
+        if (row) {
+            row.querySelector('.cart-qty-input').value = qty;
+            row.querySelector('.item-total').textContent = rub(item.price * qty);
+        }
+        updateTotal(true);
+        clearTimeout(syncTimers.get(id));
+        syncTimers.set(id, setTimeout(() => syncQuantity(id, qty), 350));
+    }
+
+    async function syncQuantity(id, qty) {
+        try {
+            try {
+                await apiFetch('/api/cart/' + id, { method: 'PATCH', body: JSON.stringify({ quantity: qty }) });
+            } catch (e) {
+                // Если бэкенд без PATCH — удаляем и добавляем заново.
+                if (/404|405|Method Not Allowed/.test(e.message)) {
+                    await apiFetch('/api/cart/' + id, { method: 'DELETE' });
+                    await apiFetch('/api/cart', { method: 'POST', body: JSON.stringify({ product_id: id, quantity: qty }) });
+                } else throw e;
+            }
+        } catch (e) {
+            showToast('Не удалось изменить количество: ' + e.message);
+            loadCart();
+        }
+    }
+
+    // ---------- Удаление с отменой ----------
+    async function removeItem(id) {
+        const item = state.items.find(i => i.product_id === id);
+        if (!item) return;
+        state.items = state.items.filter(i => i.product_id !== id);
+        render();
+        try {
+            await apiFetch('/api/cart/' + id, { method: 'DELETE' });
+        } catch (e) {
+            showToast('Не удалось удалить: ' + e.message);
+            loadCart();
+            return;
+        }
+        showToast(`«${item.name}» — удалено из корзины.`, async () => {
+            try {
+                await apiFetch('/api/cart', { method: 'POST', body: JSON.stringify({ product_id: id, quantity: item.quantity }) });
+                await loadCart();
+            } catch (e) {
+                showToast('Не удалось вернуть товар: ' + e.message);
+            }
+        });
+    }
+
+    // ---------- Toast ----------
+    function showToast(text, undo = null) {
+        undoAction = undo;
+        els.toastText.textContent = text;
+        els.toastUndo.hidden = !undo;
+        els.toast.hidden = false;
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(hideToast, 6000);
+    }
+    function hideToast() {
+        els.toast.hidden = true;
+        undoAction = null;
+        clearTimeout(toastTimer);
+    }
+
+    // ---------- Оформление заказа ----------
+    function openCheckout() {
+        if (!state.items.length) return;
+        els.summary.replaceChildren(...state.items.map(item => {
+            const li = document.createElement('li');
+            li.innerHTML = `<span>${escapeHtml(item.name)} × ${item.quantity}</span><strong>${rub(item.price * item.quantity)}</strong>`;
+            return li;
+        }));
+        els.dialogTotal.textContent = rub(total());
+        els.dialogError.hidden = true;
+        if (typeof els.dialog.showModal === 'function') els.dialog.showModal();
+        else if (window.confirm('Оформить заказ на ' + rub(total()) + '?')) confirmOrder();
+    }
+
+    async function confirmOrder() {
+        if (checkoutBusy) return;
+        checkoutBusy = true;
+        els.confirm.disabled = true;
+        els.confirm.textContent = 'Оформляем…';
+        els.dialogError.hidden = true;
+        try {
+            const order = await apiFetch('/api/orders', { method: 'POST' });
+            if (els.dialog.open) els.dialog.close();
+            state.items = [];
+            render();
+            els.success.textContent = `Заказ №${order.order_id} оформлен на сумму ${rub(order.total)}. Спасибо!`;
+            els.success.hidden = false;
+            showToast('Заказ №' + order.order_id + ' оформлен.');
+            loadOrders();
+        } catch (e) {
+            if (els.dialog.open) {
+                els.dialogError.textContent = e.message;
+                els.dialogError.hidden = false;
+            } else {
+                showToast(e.message);
+                loadCart();
+            }
+        } finally {
+            checkoutBusy = false;
+            els.confirm.disabled = false;
+            els.confirm.textContent = 'Подтвердить заказ';
+        }
+    }
+
+    // ---------- История заказов ----------
+    async function loadOrders() {
+        try {
+            state.orders = await apiFetch('/api/orders');
+            els.ordersSection.hidden = false;
+            renderOrders();
+        } catch {
+            els.ordersSection.hidden = true;
+        }
+    }
+
+    function formatDate(sql) {
+        const d = new Date(String(sql).replace(' ', 'T') + 'Z');
+        return isNaN(d) ? sql : d.toLocaleString('ru-RU', {
+            day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit',
+        });
+    }
+
+    function renderOrders() {
+        els.ordersEmpty.hidden = state.orders.length > 0;
+        els.ordersList.replaceChildren(...state.orders.map(o => {
+            const li = document.createElement('li');
+            li.className = 'order-card';
+            li.innerHTML = `
+                <button type="button" class="order-head" data-order="${o.id}" aria-expanded="false">
+                    <span>Заказ №${o.id}</span>
+                    <span class="order-date">${formatDate(o.created_at)}</span>
+                    <span>${rub(o.total)}</span>
+                </button>
+                <ul class="order-items" hidden></ul>`;
+            return li;
+        }));
+    }
+
+    async function onOrderClick(event) {
+        const head = event.target.closest('.order-head');
+        if (!head) return;
+        const id = Number(head.dataset.order);
+        const list = head.nextElementSibling;
+        const opening = list.hidden;
+        list.hidden = !opening;
+        head.setAttribute('aria-expanded', String(opening));
+        if (!opening) return;
+        if (!orderDetails.has(id)) {
+            try {
+                orderDetails.set(id, await apiFetch('/api/orders/' + id));
+            } catch {
+                list.innerHTML = '<li>Не удалось загрузить состав заказа.</li>';
+                return;
+            }
+        }
+        const detail = orderDetails.get(id);
+        list.innerHTML = (detail.items || []).map(i =>
+            `<li><span>${escapeHtml(i.name)} × ${i.quantity}</span><span>${rub(i.price * i.quantity)}</span></li>`).join('')
+            || '<li>Состав пуст.</li>';
+    }
+
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot, { once: true });
+    else boot();
+})();

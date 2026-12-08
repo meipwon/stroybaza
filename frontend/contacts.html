@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Контакты | СтройБаза</title>
+    <link rel="stylesheet" href="style.css?v=C9FA4751">
+</head>
+<body>
+    <header>
+        <div class="logo"><a href="index.html"><img src="logo.svg" alt="Логотип СтройБаза" width="40" height="40"><span>СтройБаза</span></a></div>
+        <nav aria-label="Главное меню">
+            <ul>
+                <li><a href="index.html">Главная</a></li>
+                <li><a href="catalog.html">Каталог</a></li>
+                <li><a href="cart.html">Корзина</a></li>
+                <li><a href="contacts.html" aria-current="page">Контакты</a></li>
+            </ul>
+            <div id="auth-slot" class="auth-slot"><a href="login.html">Войти</a></div>
+        </nav>
+    </header>
+
+    <main>
+        <h1>Контакты</h1>
+        <p class="slogan">Стройте с умом, считайте точно!</p>
+        
+        <section class="contact-info">
+            <h2>Наши реквизиты</h2>
+            <address>
+                <p><strong>Адрес:</strong> г. Москва, ул. Строителей, д. 15, офис 204</p>
+                <p><strong>Телефон:</strong> <a href="tel:+74951234567">+7 (495) 123-45-67</a></p>
+                <p><strong>Режим работы:</strong> Пн-Пт: 9:00 - 20:00, Сб-Вс: 10:00 - 18:00</p>
+                <p><strong>Email:</strong> <a href="mailto:info@stroybase.ru">info@stroybase.ru</a></p>
+            </address>
+        </section>
+
+        <section class="contact-form-section">
+            <h2>Форма обратной связи</h2>
+            <div class="feedback-layout">
+                <div>
+                    <form id="contact-form" novalidate>
+                        <label for="name">Ваше имя:</label>
+                        <input type="text" id="name" name="name" required autocomplete="name">
+                        <span class="field-error" id="name-error"></span>
+
+                        <label for="email">Email:</label>
+                        <input type="email" id="email" name="email" required autocomplete="email">
+                        <span class="field-error" id="email-error"></span>
+
+                        <label for="message">Сообщение:</label>
+                        <textarea id="message" name="message" rows="5" required></textarea>
+                        <span class="field-error" id="message-error"></span>
+
+                        <button type="submit" class="btn">Отправить</button>
+                    </form>
+                    <p class="form-status" id="contact-status" role="status" hidden></p>
+                </div>
+                <aside class="feedback-example" aria-labelledby="example-title">
+                    <h3 id="example-title">Пример обращения</h3>
+                    <blockquote>Здравствуйте! Хочу оштукатурить стены площадью 24 м². Слой будет около 1 см. Сколько мешков гипсовой штукатурки по 30 кг понадобится? Можно ли заказать доставку?</blockquote>
+                    <p>Чтобы уточнить расход, укажите материал, площадь и толщину слоя.</p>
+                </aside>
+            </div>
+        </section>
+    </main>
+
+    <footer>
+        <p>&copy; 2026 СтройБаза. Все права защищены.</p>
+    </footer>
+    <script src="js/api.js" defer></script>
+    <script src="js/auth.js?v=40321907" defer></script>
+    <script src="js/validation.js" defer></script>
+    <script src="js/contact-form.js" defer></script>
+</body>
+</html>

@@ -1,0 +1,75 @@
+function renderProductCard(p) {
+    const article = document.createElement('article');
+    article.className = 'product-card';
+    article.dataset.category = p.category;
+    article.dataset.price = String(p.price);
+    article.dataset.id = String(p.id);
+
+    article.innerHTML = `
+        <a class="product-card__media" href="product.html?id=${p.id}" tabindex="-1">
+            <img src="${escapeHtml(p.image)}" alt="${escapeHtml(p.name)}" width="300" height="200" loading="lazy">
+        </a>
+        <div class="product-card__body">
+            <h3 class="product-card__title">
+                <a href="product.html?id=${p.id}">${escapeHtml(p.name)}</a>
+            </h3>
+            <p class="product-card__price-row">
+                <span class="product-card__price">${formatPrice(p.price, 'RUB')}</span>
+                <span class="product-card__unit">/${escapeHtml(p.unit)}</span>
+            </p>
+        </div>
+                <div class="product-card__actions">
+            <button type="button" class="btn" data-add-to-cart="${p.id}">В корзину</button>
+            <button type="button" class="btn-icon" data-favorite="${p.id}" aria-label="В избранное: ${escapeHtml(p.name)}">
+                <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M6 3h12v18l-6-4.5L6 21z"/>
+                </svg>
+            </button>
+        </div>`;
+    return article;
+}
+
+function bindCardActions(grid) {
+    grid.addEventListener('click', async (event) => {
+        // 1. Обработка кнопки "В корзину"
+        const addToCartBtn = event.target.closest('[data-add-to-cart]');
+        if (addToCartBtn) {
+            const productId = Number(addToCartBtn.dataset.addToCart);
+            try {
+                await apiFetch('/api/cart', {
+                    method: 'POST',
+                    body: JSON.stringify({ product_id: productId, quantity: 1 }),
+                });
+                addToCartBtn.textContent = 'Добавлено ✓';
+                addToCartBtn.style.background = 'var(--ok)'; // Визуальный отклик
+                addToCartBtn.style.color = '#fff';
+                setTimeout(() => {
+                    addToCartBtn.textContent = 'В корзину';
+                    addToCartBtn.style.background = '';
+                    addToCartBtn.style.color = '';
+                }, 1500);
+            } catch (error) {
+                if (error.message === 'Требуется вход') {
+                    window.location.href = 'login.html?next=' + encodeURIComponent(location.pathname.split('/').pop() || 'index.html');
+                } else {
+                    alert(error.message);
+                }
+            }
+            return;
+        }
+
+             // 2. Обработка кнопки "В избранное"
+        const favBtn = event.target.closest('[data-favorite]');
+        if (favBtn) {
+            const isActive = favBtn.classList.toggle('is-active');
+            const svgPath = favBtn.querySelector('path');
+            
+            if (isActive) {
+                svgPath.setAttribute('fill', 'var(--ink)'); // Заливаем черным (или var(--signal))
+            } else {
+                svgPath.setAttribute('fill', 'none');
+            }
+            return;
+        }
+    });
+}

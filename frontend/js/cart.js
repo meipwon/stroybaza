@@ -13,6 +13,7 @@
     let toastTimer = null;
     let undoAction = null;
     let checkoutBusy = false;
+    let checkoutOptions;
 
     const rub = (n) => formatPrice(n, 'RUB');
     const total = () => state.items.reduce((s, i) => s + i.price * i.quantity, 0);
@@ -40,6 +41,11 @@
             summary: document.getElementById('checkout-summary'),
             dialogTotal: document.getElementById('checkout-total'),
             dialogError: document.getElementById('checkout-error'),
+            method: document.getElementById('checkout-method'),
+            address: document.getElementById('checkout-address'),
+            addressField: document.getElementById('checkout-address-field'),
+            addressError: document.getElementById('checkout-address-error'),
+            conditions: document.getElementById('checkout-conditions'),
             confirm: document.getElementById('checkout-confirm'),
             cancel: document.getElementById('checkout-cancel'),
         };
@@ -48,6 +54,8 @@
         els.retry.addEventListener('click', loadCart);
         els.checkout.addEventListener('click', openCheckout);
         els.cancel.addEventListener('click', () => els.dialog.close());
+        els.method.addEventListener('change', renderCheckoutConditions);
+        els.address.addEventListener('input', clearCheckoutAddressError);
         els.confirm.addEventListener('click', confirmOrder);
         els.toastUndo.addEventListener('click', async () => {
             const action = undoAction;
@@ -216,6 +224,19 @@
     }
 
     // ---------- Оформление заказа ----------
+    function clearCheckoutAddressError() {
+        els.addressError.hidden = true;
+        els.address.removeAttribute('aria-invalid');
+    }
+
+    function renderCheckoutConditions() {
+        const method = checkoutOptions.methods[els.method.value];
+        els.addressField.hidden = els.method.value !== 'delivery';
+        const location = method.address ? [method.address, method.hours] : [];
+        els.conditions.textContent = [...location, method.estimate, 'Оплата при получении.'].join(' · ');
+        clearCheckoutAddressError();
+    }
+
     async function openCheckout() {
         await pendingChanges;
         if (checkoutBusy || els.dialog.open || !state.items.length) return;
@@ -224,6 +245,15 @@
             showToast('Количество обновлено с сервера. Проверьте корзину перед заказом.');
             return;
         }
+        try {
+            checkoutOptions ??= await apiFetch('/api/checkout-options');
+        } catch (e) {
+            showToast('Не удалось загрузить условия заказа: ' + e.message);
+            return;
+        }
+        if (els.dialog.open) return;
+        els.method.value = 'pickup';
+        renderCheckoutConditions();
         els.summary.replaceChildren(...state.items.map(item => {
             const li = document.createElement('li');
             li.innerHTML = `<span>${escapeHtml(item.name)} × ${item.quantity}</span><strong>${rub(item.price * item.quantity)}</strong>`;
@@ -231,21 +261,33 @@
         }));
         els.dialogTotal.textContent = rub(total());
         els.dialogError.hidden = true;
-        if (typeof els.dialog.showModal === 'function') els.dialog.showModal();
-        else if (window.confirm('Оформить заказ на ' + rub(total()) + '?')) confirmOrder();
+        els.dialog.showModal();
     }
 
     async function confirmOrder() {
         if (checkoutBusy) return;
+        const method = els.method.value;
+        const address = method === 'delivery' ? els.address.value.trim() : '';
+        if (method === 'delivery' && address.length < 10) {
+            els.addressError.textContent = 'Укажите город, улицу и номер дома.';
+            els.addressError.hidden = false;
+            els.address.setAttribute('aria-invalid', 'true');
+            els.address.focus();
+            return;
+        }
         checkoutBusy = true;
         els.confirm.disabled = true;
         els.confirm.textContent = 'Оформляем…';
         els.dialogError.hidden = true;
         try {
             await pendingChanges;
-            const order = await apiFetch('/api/orders', { method: 'POST' });
+            const order = await apiFetch('/api/orders', {
+                method: 'POST',
+                body: JSON.stringify({ method, address }),
+            });
             if (els.dialog.open) els.dialog.close();
             state.items = [];
+            els.address.value = '';
             render();
             els.success.textContent = `Заказ №${order.order_id} оформлен на сумму ${rub(order.total)}. Спасибо!`;
             els.success.hidden = false;
@@ -321,6 +363,20 @@
         list.innerHTML = (detail.items || []).map(i =>
             `<li><span>${escapeHtml(i.name)} × ${i.quantity}</span><span>${rub(i.price * i.quantity)}</span></li>`).join('')
             || '<li>Состав пуст.</li>';
+        const info = detail.fulfillment;
+        const lines = info ? [
+            info.method === 'delivery' ? 'Доставка' : 'Самовывоз',
+            info.address,
+            info.estimate,
+            info.hours,
+            'Оплата: ' + info.payment,
+            'Учебный заказ',
+        ].filter(Boolean) : ['Способ получения и оплата для этого заказа не указаны.'];
+        for (const text of lines) {
+            const row = document.createElement('li');
+            row.textContent = text;
+            list.appendChild(row);
+        }
     }
 
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot, { once: true });

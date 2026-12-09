@@ -7,7 +7,7 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
 from database import get_connection, init_db
-from models import RegisterIn, LoginIn, CartAddIn, CartUpdateIn
+from models import RegisterIn, LoginIn, CartAddIn, CartUpdateIn, OrderCheckoutIn
 from auth import (hash_password, verify_password, create_session, drop_session,
                   get_current_user, SESSION_COOKIE)
 from seed import seed_products
@@ -173,8 +173,37 @@ def remove_from_cart(product_id: int, user=Depends(get_current_user)):
 
 
 # ---------- Заказы ----------
+CHECKOUT_OPTIONS = {
+    "pickup": {
+        "address": "г. Москва, ул. Строителей, д. 15, офис 204",
+        "estimate": "Ориентировочно со следующего рабочего дня",
+        "hours": "Пн–Пт 9:00–20:00, Сб–Вс 10:00–18:00",
+    },
+    "delivery": {
+        "address": "",
+        "estimate": "Ориентировочно через 1–3 рабочих дня",
+        "hours": None,
+    },
+}
+CHECKOUT_PAYMENT = "При получении"
+
+
+@app.get("/api/checkout-options")
+def checkout_options():
+    return {"methods": CHECKOUT_OPTIONS, "payment": CHECKOUT_PAYMENT}
+
+
+
 @app.post("/api/orders", status_code=201)
-def create_order(user=Depends(get_current_user)):
+def create_order(user=Depends(get_current_user), checkout: OrderCheckoutIn | None = None):
+    fulfillment = None
+    if checkout:
+        fulfillment = CHECKOUT_OPTIONS[checkout.method].copy()
+        if checkout.method == "delivery":
+            address = checkout.address.strip()
+            if len(address) < 10:
+                raise HTTPException(status_code=422, detail="Укажите город, улицу и номер дома.")
+            fulfillment["address"] = address
     conn = get_connection()
     conn.execute("BEGIN IMMEDIATE")
     items = conn.execute("""
@@ -188,6 +217,12 @@ def create_order(user=Depends(get_current_user)):
     total = sum(i["price"] * i["quantity"] for i in items)
     cur = conn.execute("INSERT INTO orders (user_id, total) VALUES (?, ?)", (user["id"], total))
     order_id = cur.lastrowid
+    if fulfillment:
+        conn.execute("""
+            INSERT INTO order_fulfillment (order_id, method, address, estimate, hours, payment)
+            VALUES (?, ?, ?, ?, ?, ?)
+        """, (order_id, checkout.method, fulfillment["address"], fulfillment["estimate"],
+              fulfillment["hours"], CHECKOUT_PAYMENT))
     conn.executemany(
         "INSERT INTO order_items (order_id, product_id, quantity, price) VALUES (?, ?, ?, ?)",
         [(order_id, i["product_id"], i["quantity"], i["price"]) for i in items],
@@ -224,8 +259,13 @@ def get_order(order_id: int, user=Depends(get_current_user)):
         FROM order_items oi JOIN products p ON p.id = oi.product_id
         WHERE oi.order_id = ?
     """, (order_id,)).fetchall()
+    fulfillment = conn.execute(
+        "SELECT method, address, estimate, hours, payment FROM order_fulfillment WHERE order_id = ?",
+        (order_id,),
+    ).fetchone()
     conn.close()
-    return {**dict(order), "items": [dict(i) for i in items]}
+    return {**dict(order), "items": [dict(i) for i in items],
+            "fulfillment": dict(fulfillment) if fulfillment else None}
 
 
 # ---------- Раздача фронтенда ----------

@@ -315,3 +315,7 @@ input[aria-invalid="true"], textarea[aria-invalid="true"] { border-color: var(--
 @media (max-width: 800px) {
     .feedback-layout { grid-template-columns: minmax(0, 1fr); gap: 1.5rem; }
 }
+.checkout-dialog { max-height: 90vh; overflow-y: auto; }
+.checkout-fulfillment { display: grid; gap: 0.4rem; margin-block: 0.75rem; }
+.checkout-fulfillment input, .checkout-fulfillment select { width: 100%; }
+#checkout-conditions, .order-items li { overflow-wrap: anywhere; }

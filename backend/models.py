@@ -1,3 +1,5 @@
+from typing import Literal
+
 from pydantic import BaseModel, EmailStr, Field
 
 
@@ -19,3 +21,7 @@ class CartAddIn(BaseModel):
 
 class CartUpdateIn(BaseModel):
     quantity: int = Field(ge=1, le=999)
+
+class OrderCheckoutIn(BaseModel):
+    method: Literal["pickup", "delivery"]
+    address: str = Field(default="", max_length=250)

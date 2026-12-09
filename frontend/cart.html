@@ -5,13 +5,13 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Корзина и расчет | СтройБаза</title>
     <link rel="icon" type="image/svg+xml" href="logo.svg">
-    <link rel="stylesheet" href="style.css?v=7d13e516">
+    <link rel="stylesheet" href="style.css?v=3e8325d5">
     <script src="js/api.js" defer></script>
     <script src="js/auth.js?v=40321907" defer></script>
     <script src="js/currency.js" defer></script>
     <script src="js/validation.js" defer></script>
     <script src="js/calculator.js" defer></script>
-    <script src="js/cart.js?v=896fb1d5" defer></script>
+    <script src="js/cart.js?v=0cd1ee79" defer></script>
 </head>
 <body>
 <header>
@@ -108,7 +108,22 @@
     <h2 id="checkout-title">Подтверждение заказа</h2>
     <ul id="checkout-summary" class="checkout-summary"></ul>
     <p class="checkout-total">Итого: <strong id="checkout-total"></strong></p>
-    <p id="checkout-error" class="field-error" hidden></p>
+    <div class="checkout-fulfillment">
+        <label for="checkout-method">Получение заказа</label>
+        <select id="checkout-method">
+            <option value="pickup">Самовывоз</option>
+            <option value="delivery">Доставка</option>
+        </select>
+        <div id="checkout-address-field" hidden>
+            <label for="checkout-address">Адрес доставки</label>
+            <input id="checkout-address" type="text" maxlength="250"
+                   placeholder="Москва, ул. Примерная, д. 10" aria-describedby="checkout-address-error">
+            <p id="checkout-address-error" class="field-error" hidden></p>
+        </div>
+        <p id="checkout-conditions" aria-live="polite"></p>
+        <p>Учебный заказ. Используйте вымышленный адрес. Оплата и выдача товара имитируются.</p>
+    </div>
+    <p id="checkout-error" class="field-error" role="alert" hidden></p>
     <div class="dialog-actions">
         <button type="button" id="checkout-cancel" class="btn btn-ghost">Отмена</button>
         <button type="button" id="checkout-confirm" class="btn">Подтвердить заказ</button>

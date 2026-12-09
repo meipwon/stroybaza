@@ -53,6 +53,16 @@ def init_db():
             FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
         );
 
+        CREATE TABLE IF NOT EXISTS order_fulfillment (
+            order_id INTEGER PRIMARY KEY,
+            method TEXT NOT NULL CHECK (method IN ('pickup', 'delivery')),
+            address TEXT NOT NULL,
+            estimate TEXT NOT NULL,
+            hours TEXT,
+            payment TEXT NOT NULL,
+            FOREIGN KEY (order_id) REFERENCES orders(id) ON DELETE CASCADE
+        );
+
         CREATE TABLE IF NOT EXISTS order_items (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             order_id INTEGER NOT NULL,

@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Корзина и расчет | СтройБаза</title>
     <link rel="icon" type="image/svg+xml" href="logo.svg">
-    <link rel="stylesheet" href="style.css?v=6C3BE0A7">
+    <link rel="stylesheet" href="style.css?v=7d13e516">
     <script src="js/api.js" defer></script>
     <script src="js/auth.js?v=40321907" defer></script>
     <script src="js/currency.js" defer></script>
@@ -19,14 +19,16 @@
         <a href="index.html"><img src="logo.svg" alt="Логотип СтройБаза" width="40" height="40">СтройБаза</a>
     </div>
     <nav aria-label="Основная навигация">
-        <ul>
+        <ul id="main-nav-links">
             <li><a href="index.html">Главная</a></li>
             <li><a href="catalog.html">Каталог</a></li>
             <li><a href="cart.html" aria-current="page">Корзина</a></li>
             <li><a href="contacts.html">Контакты</a></li>
         </ul>
+        <a class="mobile-cart" href="cart.html" aria-current="page">Корзина</a>
         <div id="auth-slot" class="auth-slot"><a href="login.html">Войти</a></div>
-        </nav>
+        <button class="menu-toggle" type="button" aria-expanded="false" aria-controls="main-nav-links" hidden>Меню</button>
+    </nav>
 </header>
 
 <main>
@@ -112,5 +114,6 @@
         <button type="button" id="checkout-confirm" class="btn">Подтвердить заказ</button>
     </div>
 </dialog>
+    <script src="js/menu.js?v=edb5c019" defer></script>
 </body>
 </html>

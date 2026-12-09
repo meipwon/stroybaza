@@ -83,6 +83,7 @@ function bindCardActions(grid) {
         else favoriteIds.add(id);
 
         showFavorite(favBtn);
+        grid.dispatchEvent(new Event('favoriteschange'));
         try {
             localStorage.setItem(favoritesKey, JSON.stringify([...favoriteIds]));
         } catch {

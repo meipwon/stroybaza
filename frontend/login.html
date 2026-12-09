@@ -4,19 +4,21 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Вход | СтройБаза</title>
-    <link rel="stylesheet" href="style.css?v=6C3BE0A7">
+    <link rel="stylesheet" href="style.css?v=7d13e516">
 </head>
 <body>
     <header>
         <div class="logo"><a href="index.html"><img src="logo.svg" alt="Логотип СтройБаза" width="40" height="40"><span>СтройБаза</span></a></div>
         <nav aria-label="Главное меню">
-            <ul>
+            <ul id="main-nav-links">
                 <li><a href="index.html">Главная</a></li>
                 <li><a href="catalog.html">Каталог</a></li>
                 <li><a href="cart.html">Корзина</a></li>
                 <li><a href="contacts.html">Контакты</a></li>
             </ul>
+            <a class="mobile-cart" href="cart.html">Корзина</a>
             <div id="auth-slot" class="auth-slot"><a href="login.html">Войти</a></div>
+            <button class="menu-toggle" type="button" aria-expanded="false" aria-controls="main-nav-links" hidden>Меню</button>
         </nav>
     </header>
 
@@ -47,5 +49,6 @@
     </footer>
     <script src="js/api.js" defer></script>
     <script src="js/auth.js?v=40321907" defer></script>
+    <script src="js/menu.js?v=edb5c019" defer></script>
 </body>
 </html>

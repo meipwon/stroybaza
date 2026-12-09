@@ -1,6 +1,8 @@
 async function initCatalog() {
     const grid = document.querySelector('.product-grid');
     const filterForm = document.getElementById('filter-form');
+    const searchInput = document.getElementById('product-search');
+    const favoritesOnly = document.getElementById('favorites-only');
     const categorySelect = document.getElementById('category');
     const sortSelect = document.getElementById('sort');
     const resultsCount = document.getElementById('results-count');
@@ -9,18 +11,24 @@ async function initCatalog() {
     const ratesStatus = document.getElementById('rates-status');
     const ratesRetry = document.getElementById('rates-retry');
 
-    let products = [];
+    let products = null;
+    let latestRequest = 0;
     let currencyRates = null;
 
     async function loadProducts() {
+        const request = ++latestRequest;
         try {
             const params = new URLSearchParams({
                 category: categorySelect.value,
                 sort: sortSelect.value,
             });
-            products = await apiFetch('/api/products?' + params.toString());
+            const result = await apiFetch('/api/products?' + params.toString());
+            if (request !== latestRequest) return;
+            products = result;
             render();
         } catch (error) {
+            if (request !== latestRequest) return;
+            products = null;
             resultsCount.textContent = 'Не удалось загрузить товары: ' + error.message;
             grid.replaceChildren();
             noResults.hidden = true;
@@ -28,10 +36,19 @@ async function initCatalog() {
     }
 
     function render() {
-        grid.replaceChildren();
-        products.forEach((p) => grid.appendChild(renderProductCard(p)));
-        resultsCount.textContent = 'Найдено товаров: ' + products.length;
-        noResults.hidden = products.length > 0;
+        if (!products) return;
+        const normalize = (value) => value.toLocaleLowerCase('ru').replaceAll('ё', 'е');
+        const query = normalize(searchInput.value.trim());
+        const matches = products.filter((product) =>
+            normalize(product.name).includes(query) &&
+            (!favoritesOnly.checked || favoriteIds.has(String(product.id)))
+        );
+        grid.replaceChildren(...matches.map(renderProductCard));
+        resultsCount.textContent = 'Найдено товаров: ' + matches.length;
+        noResults.hidden = matches.length > 0;
+        noResults.textContent = favoritesOnly.checked && !query && categorySelect.value === 'all'
+            ? 'Отметьте товары значком закладки, чтобы увидеть их здесь.'
+            : 'По выбранным условиям ничего не найдено.';
         renderPrices();
     }
 
@@ -75,6 +92,14 @@ async function initCatalog() {
         loadProducts();
     });
     
+    searchInput.addEventListener('input', render);
+    favoritesOnly.addEventListener('change', render);
+    grid.addEventListener('favoriteschange', () => {
+        if (!favoritesOnly.checked) return;
+        render();
+        (grid.querySelector('[data-favorite]') || favoritesOnly).focus();
+    });
+
     currencySelect.addEventListener('change', renderPrices);
     ratesRetry.addEventListener('click', loadRates);
 

@@ -9,16 +9,84 @@ function saleUnit(product) {
 
 const favoritesKey = 'stroybaza-favorites';
 let favoriteIds = new Set();
+let favoritesMode;
+let favoritesBusy = false;
 
-try {
-    const saved = JSON.parse(localStorage.getItem(favoritesKey));
-    if (Array.isArray(saved)) favoriteIds = new Set(saved);
-} catch {
-    // Кнопка работает в пределах открытой страницы, если хранилище недоступно.
+function readGuestFavorites() {
+    try {
+        const saved = JSON.parse(localStorage.getItem(favoritesKey));
+        return new Set(Array.isArray(saved) ? saved.map(String).filter(id => /^[1-9]\d*$/.test(id)) : []);
+    } catch {
+        return new Set();
+    }
+}
+
+function saveGuestFavorites(ids) {
+    try {
+        localStorage.setItem(favoritesKey, JSON.stringify([...ids]));
+    } catch {
+        // Отметки остаются доступны на открытой странице.
+    }
+}
+
+function refreshFavoriteButtons(grid) {
+    grid.querySelectorAll('[data-favorite]').forEach(showFavorite);
+    grid.dispatchEvent(new Event('favoriteschange'));
+}
+
+async function loadFavorites(grid) {
+    const status = document.getElementById('favorites-status');
+    const offer = document.getElementById('favorites-import');
+    const guestIds = readGuestFavorites();
+    try {
+        favoriteIds = new Set((await apiFetch('/api/favorites')).map(String));
+        favoritesMode = 'account';
+    } catch (error) {
+        if (error.status !== 401) {
+            status.textContent = 'Не удалось загрузить избранное. Обновите страницу.';
+            return;
+        }
+        favoritesMode = 'guest';
+        favoriteIds = guestIds;
+    }
+    refreshFavoriteButtons(grid);
+
+    if (favoritesMode !== 'account' || !guestIds.size) return;
+    offer.hidden = false;
+    offer.querySelector('[data-dismiss]').addEventListener('click', () => { offer.hidden = true; });
+    const importButton = offer.querySelector('[data-import]');
+    importButton.addEventListener('click', async () => {
+        if (favoritesBusy) return;
+        favoritesBusy = true;
+        importButton.disabled = true;
+        status.textContent = '';
+        try {
+            for (const id of guestIds) {
+                try {
+                    await apiFetch('/api/favorites/' + id, { method: 'PUT' });
+                    favoriteIds.add(id);
+                } catch (error) {
+                    if (error.status !== 404) throw error;
+                }
+            }
+            const remaining = readGuestFavorites();
+            guestIds.forEach(id => remaining.delete(id));
+            saveGuestFavorites(remaining);
+            offer.hidden = true;
+            status.textContent = 'Закладки из браузера добавлены в избранное аккаунта.';
+        } catch {
+            status.textContent = 'Не удалось перенести все закладки. Попробуйте ещё раз.';
+        } finally {
+            favoritesBusy = false;
+            importButton.disabled = false;
+            refreshFavoriteButtons(grid);
+        }
+    });
 }
 
 function showFavorite(button) {
     const active = favoriteIds.has(button.dataset.favorite);
+    button.disabled = !favoritesMode;
     button.classList.toggle('is-active', active);
     button.setAttribute('aria-pressed', String(active));
     button.querySelector('path').setAttribute('fill', active ? 'var(--ink)' : 'none');
@@ -86,17 +154,26 @@ function bindCardActions(grid) {
         }
 
         const favBtn = event.target.closest('[data-favorite]');
-        if (!favBtn) return;
+        if (!favBtn || !favoritesMode || favoritesBusy) return;
         const id = favBtn.dataset.favorite;
-        if (favoriteIds.has(id)) favoriteIds.delete(id);
-        else favoriteIds.add(id);
-
-        showFavorite(favBtn);
-        grid.dispatchEvent(new Event('favoriteschange'));
+        const active = favoriteIds.has(id);
+        const status = document.getElementById('favorites-status');
+        status.textContent = '';
+        favoritesBusy = true;
+        favBtn.disabled = true;
         try {
-            localStorage.setItem(favoritesKey, JSON.stringify([...favoriteIds]));
+            if (favoritesMode === 'account') {
+                await apiFetch('/api/favorites/' + id, { method: active ? 'DELETE' : 'PUT' });
+            }
+            if (active) favoriteIds.delete(id);
+            else favoriteIds.add(id);
+            if (favoritesMode === 'guest') saveGuestFavorites(favoriteIds);
+            refreshFavoriteButtons(grid);
         } catch {
-            // Отметка уже обновлена на странице.
+            status.textContent = 'Не удалось изменить избранное. Обновите страницу и попробуйте снова.';
+        } finally {
+            favoritesBusy = false;
+            favBtn.disabled = false;
         }
     });
 }

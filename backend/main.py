@@ -1,3 +1,4 @@
+from contextlib import closing
 import json
 from pathlib import Path
 from typing import Optional
@@ -109,6 +110,32 @@ def me(user=Depends(get_current_user)):
 
 
 # ---------- Корзина (только для авторизованных) ----------
+@app.get("/api/favorites")
+def list_favorites(user=Depends(get_current_user)):
+    with closing(get_connection()) as conn:
+        return [row["product_id"] for row in conn.execute(
+            "SELECT product_id FROM favorites WHERE user_id = ?", (user["id"],)
+        )]
+
+
+@app.put("/api/favorites/{product_id}", status_code=204)
+def add_favorite(product_id: int, user=Depends(get_current_user)):
+    with closing(get_connection()) as conn, conn:
+        if not conn.execute("SELECT id FROM products WHERE id = ?", (product_id,)).fetchone():
+            raise HTTPException(status_code=404, detail="Товар не найден")
+        conn.execute("""
+            INSERT INTO favorites (user_id, product_id) VALUES (?, ?)
+            ON CONFLICT(user_id, product_id) DO NOTHING
+        """, (user["id"], product_id))
+
+
+@app.delete("/api/favorites/{product_id}", status_code=204)
+def remove_favorite(product_id: int, user=Depends(get_current_user)):
+    with closing(get_connection()) as conn, conn:
+        conn.execute("DELETE FROM favorites WHERE user_id = ? AND product_id = ?",
+                     (user["id"], product_id))
+
+
 @app.get("/api/cart")
 def get_cart(user=Depends(get_current_user)):
     conn = get_connection()

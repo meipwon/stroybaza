@@ -26,7 +26,9 @@ async function apiFetch(path, options = {}) {
         } else if (response.status === 404) {
             message = 'API не найден. Откройте сайт через http://127.0.0.1:8000, а не через Live Server.';
         }
-        throw new Error(message);
+        const error = new Error(message);
+        error.status = response.status;
+        throw error;
     }
     return data;
 }

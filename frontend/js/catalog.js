@@ -104,6 +104,7 @@ async function initCatalog() {
     ratesRetry.addEventListener('click', loadRates);
 
     bindCardActions(grid);
+    loadFavorites(grid);
     loadProducts();
     loadRates();
 }

@@ -38,3 +38,6 @@
 | orders | user_id INTEGER, total REAL, created_at TEXT | Ссылка на users |
 | order_items | order_id, product_id, quantity — INTEGER, price REAL | Ссылки на orders и products. Цена фиксируется при покупке |
 | order_fulfillment | order_id INTEGER, method, address, estimate, hours, payment — TEXT | order_id служит первичным ключом и ссылается на orders. Хранит условия получения учебного заказа. |
+| favorites | user_id, product_id — INTEGER, составной первичный ключ | Ссылки на users и products. Хранит избранное аккаунта. |
+
+Гости сохраняют закладки в браузере. После входа избранное доступно на других устройствах, а закладки из браузера можно перенести по кнопке «Добавить».

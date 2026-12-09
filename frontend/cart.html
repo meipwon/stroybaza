@@ -7,11 +7,11 @@
     <link rel="icon" type="image/svg+xml" href="logo.svg">
     <link rel="stylesheet" href="style.css?v=ed9e3341">
     <script src="js/api.js" defer></script>
-    <script src="js/auth.js?v=40321907" defer></script>
+    <script src="js/auth.js?v=544299c5" defer></script>
     <script src="js/currency.js" defer></script>
     <script src="js/validation.js" defer></script>
-    <script src="js/calculator.js" defer></script>
-    <script src="js/cart.js?v=0cd1ee79" defer></script>
+    <script src="js/calculator.js?v=4e568179" defer></script>
+    <script src="js/cart.js?v=ad539ba6" defer></script>
 </head>
 <body>
 <header>
@@ -84,15 +84,27 @@
     <section id="calculator" class="calculator-section" aria-labelledby="calc-title">
         <h2 id="calc-title">Калькулятор расхода по площади</h2>
         <p>Рассчитайте необходимое количество штукатурки (расход: 10 кг на 1 м² при слое 1 см, мешок 30 кг по 400 ₽).</p>
-        <form id="calc-form" class="calc-form" novalidate>
-            <label for="area">Площадь стен (м²):</label>
-            <input type="number" id="area" name="area" step="0.1" min="1" max="1000" required>
-            <span id="area-error" class="field-error"></span>
-            <label for="thickness">Толщина слоя (см):</label>
-            <input type="number" id="thickness" name="thickness" step="0.1" min="0.5" max="5" required>
-            <span id="thickness-error" class="field-error"></span>
-            <input type="submit" value="Рассчитать">
-        </form>
+        <div class="feedback-layout">
+            <form id="calc-form" class="calc-form" novalidate>
+                <label for="area">Площадь стен (м²):</label>
+                <input type="number" id="area" name="area" step="0.1" min="1" max="1000" required>
+                <span id="area-error" class="field-error"></span>
+                <label for="thickness">Толщина слоя (см):</label>
+                <input type="number" id="thickness" name="thickness" step="0.1" min="0.5" max="5" required>
+                <span id="thickness-error" class="field-error"></span>
+                <input type="submit" value="Рассчитать">
+            </form>
+            <aside class="feedback-example" aria-labelledby="calc-example-title">
+                <h3 id="calc-example-title">Пример расчёта</h3>
+                <p>Площадь стен <strong>10 м²</strong>, толщина слоя <strong>1 см</strong>.</p>
+                <ol class="calc-steps">
+                    <li>Расход штукатурки: 10 м² × 10 кг/м² = <strong>100 кг</strong>.</li>
+                    <li>100 кг ÷ 30 кг ≈ 3,33 мешка. Округляем вверх до <strong>4 мешков</strong>.</li>
+                    <li>4 × 400 ₽ = <strong>1 600 ₽</strong>.</li>
+                </ol>
+                <p><button id="calc-example" class="btn" type="button" data-area="10" data-thickness="1">Рассчитать по примеру</button></p>
+            </aside>
+        </div>
         <div id="calc-result" class="calc-result" aria-live="polite">Результат расчета появится здесь.</div>
     </section>
 </main>

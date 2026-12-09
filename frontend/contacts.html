@@ -36,6 +36,28 @@
             </address>
         </section>
 
+        <section class="contact-info" aria-labelledby="delivery-info-title">
+            <h2 id="delivery-info-title">Доставка и оплата</h2>
+            <p role="status" id="delivery-info-status">Загружаем условия получения…</p>
+            <div id="delivery-info-details" hidden>
+                <div class="feedback-layout">
+                    <div class="feedback-example">
+                        <h3>Доставка</h3>
+                        <p id="delivery-estimate"></p>
+                        <p>Адрес доставки указывается при оформлении заказа.</p>
+                    </div>
+                    <div class="feedback-example">
+                        <h3>Самовывоз</h3>
+                        <p id="pickup-address"></p>
+                        <p id="pickup-hours"></p>
+                        <p id="pickup-estimate"></p>
+                    </div>
+                </div>
+                <p class="form-status"><strong>Оплата</strong> — <span id="delivery-payment"></span>.<br>
+                    Выдача, доставка и оплата учебных заказов имитируются.</p>
+            </div>
+        </section>
+
         <section class="contact-form-section">
             <h2>Форма обратной связи</h2>
             <div class="feedback-layout">
@@ -70,9 +92,10 @@
         <p>&copy; 2026 СтройБаза. Все права защищены.</p>
     </footer>
     <script src="js/api.js" defer></script>
-    <script src="js/auth.js?v=40321907" defer></script>
+    <script src="js/auth.js?v=544299c5" defer></script>
     <script src="js/validation.js" defer></script>
     <script src="js/contact-form.js" defer></script>
+    <script src="js/delivery-info.js?v=1cc9789f" defer></script>
     <script src="js/menu.js?v=edb5c019" defer></script>
 </body>
 </html>

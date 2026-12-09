@@ -72,7 +72,41 @@ function showCalculationResult(container, result) {
     note.className = 'calc-note';
     note.textContent = 'Мешки продаются целыми, поэтому количество округляется вверх: небольшой запас лучше нехватки.';
 
-    container.replaceChildren(summary, title, steps, note);
+    const action = document.createElement('button');
+    action.type = 'button';
+    action.className = 'btn';
+    action.textContent = 'Добавить в корзину (' + result.bags + ' шт.)';
+    action.setAttribute('aria-label', 'Добавить в корзину мешки штукатурки: ' + result.bags);
+    const status = document.createElement('p');
+    status.setAttribute('role', 'status');
+    action.addEventListener('click', async () => {
+        action.disabled = true;
+        status.textContent = '';
+        try {
+            const products = await apiFetch('/api/products?category=dry');
+            const plaster = products.find((product) =>
+                product.name === 'Штукатурка гипсовая' && product.unit === 'мешок');
+            if (!plaster) throw new Error('Штукатурка сейчас недоступна в каталоге.');
+
+            await apiFetch('/api/cart', {
+                method: 'POST',
+                body: JSON.stringify({ product_id: plaster.id, quantity: result.bags }),
+            });
+            status.textContent = 'Добавлено в корзину: ' + result.bags + ' шт.';
+            document.dispatchEvent(new Event('cartupdated'));
+        } catch (error) {
+            if (error.message === 'Требуется вход') {
+                const login = document.createElement('a');
+                login.href = 'login.html?next=cart.html%23calculator';
+                login.textContent = 'Войти, чтобы добавить штукатурку';
+                status.replaceChildren(login);
+            } else {
+                status.textContent = error.message;
+            }
+            action.disabled = false;
+        }
+    });
+    container.replaceChildren(summary, title, steps, note, action, status);
 }
 
 function initCalculator() {
@@ -82,6 +116,14 @@ function initCalculator() {
     const resultBox = document.getElementById('calc-result');
 
     clearErrorOnInput(form);
+
+    const example = document.getElementById('calc-example');
+    example.addEventListener('click', () => {
+        areaInput.value = example.dataset.area;
+        thicknessInput.value = example.dataset.thickness;
+        form.requestSubmit();
+    });
+
 
     form.addEventListener('submit', (event) => {
         event.preventDefault();

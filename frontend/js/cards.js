@@ -1,3 +1,12 @@
+function saleUnit(product) {
+    if (product.unit === 'мешок') {
+        const weight = product.specs?.find(([key]) => key === 'Вес')?.[1];
+        return weight ? 'за мешок ' + weight : 'за мешок';
+    }
+    const units = { 'шт.': 'штуку', 'уп.': 'упаковку', 'м²': 'м²', 'лист': 'лист', 'рулон': 'рулон' };
+    return 'за ' + (units[product.unit] || product.unit);
+}
+
 const favoritesKey = 'stroybaza-favorites';
 let favoriteIds = new Set();
 
@@ -32,7 +41,7 @@ function renderProductCard(p) {
             </h3>
             <p class="product-card__price-row">
                 <span class="product-card__price">${formatPrice(p.price, 'RUB')}</span>
-                <span class="product-card__unit">/${escapeHtml(p.unit)}</span>
+                <span class="product-card__unit">${escapeHtml(saleUnit(p))}</span>
             </p>
         </div>
                 <div class="product-card__actions">

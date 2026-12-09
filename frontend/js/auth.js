@@ -47,7 +47,7 @@ function initRegisterForm() {
                 body: JSON.stringify({ name, email, password }),
             });
             const next = new URLSearchParams(location.search).get('next');
-            location.href = /^(index|catalog|cart)\.html$|^product\.html\?id=\d+$/.test(next)
+            location.href = /^(index|catalog|cart)\.html$|^cart\.html#calculator$|^product\.html\?id=\d+$/.test(next)
                 ? next : 'cart.html';
         } catch (error) {
             showAuthStatus(status, error.message, true);
@@ -72,7 +72,7 @@ function initLoginForm() {
                 }),
             });
             const next = new URLSearchParams(location.search).get('next');
-            location.href = /^(index|catalog|cart)\.html$|^product\.html\?id=\d+$/.test(next)
+            location.href = /^(index|catalog|cart)\.html$|^cart\.html#calculator$|^product\.html\?id=\d+$/.test(next)
                 ? next : 'cart.html';
         } catch (error) {
             showAuthStatus(status, error.message, true);

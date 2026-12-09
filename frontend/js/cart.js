@@ -52,6 +52,7 @@
         if (!els.body || !els.checkout) return;
 
         els.retry.addEventListener('click', loadCart);
+        document.addEventListener('cartupdated', () => queueCartChange(loadCart));
         els.checkout.addEventListener('click', openCheckout);
         els.cancel.addEventListener('click', () => els.dialog.close());
         els.method.addEventListener('change', renderCheckoutConditions);
@@ -292,7 +293,20 @@
             els.success.textContent = `Заказ №${order.order_id} оформлен на сумму ${rub(order.total)}. Спасибо!`;
             els.success.hidden = false;
             showToast('Заказ №' + order.order_id + ' оформлен.');
-            loadOrders();
+            await loadOrders();
+            const orderButton = els.ordersList.querySelector('[data-order="' + order.order_id + '"]');
+            if (orderButton) {
+                const link = document.createElement('a');
+                link.href = '#orders-section';
+                link.textContent = 'Посмотреть заказ';
+                link.addEventListener('click', (event) => {
+                    event.preventDefault();
+                    if (orderButton.getAttribute('aria-expanded') === 'false') orderButton.click();
+                    orderButton.focus();
+                    orderButton.scrollIntoView({ block: 'center' });
+                });
+                els.success.append(' ', link);
+            }
         } catch (e) {
             if (els.dialog.open) {
                 els.dialogError.textContent = e.message;
@@ -365,16 +379,24 @@
             || '<li>Состав пуст.</li>';
         const info = detail.fulfillment;
         const lines = info ? [
-            info.method === 'delivery' ? 'Доставка' : 'Самовывоз',
-            info.address,
-            info.estimate,
-            info.hours,
-            'Оплата: ' + info.payment,
-            'Учебный заказ',
-        ].filter(Boolean) : ['Способ получения и оплата для этого заказа не указаны.'];
-        for (const text of lines) {
+            ['Получение', info.method === 'delivery' ? 'Доставка' : 'Самовывоз'],
+            ['Адрес', info.address],
+            ['Когда', info.estimate],
+            ['Часы работы', info.hours],
+            ['Оплата', info.payment],
+            ['', 'Учебный заказ'],
+        ] : [['', 'Способ получения и оплата для этого заказа не указаны.']];
+        for (const [label, value] of lines) {
+            if (!value) continue;
             const row = document.createElement('li');
-            row.textContent = text;
+            if (label) {
+                const title = document.createElement('strong');
+                title.textContent = label;
+                row.appendChild(title);
+            }
+            const text = document.createElement('span');
+            text.textContent = value;
+            row.appendChild(text);
             list.appendChild(row);
         }
     }

@@ -1,3 +1,20 @@
+const favoritesKey = 'stroybaza-favorites';
+let favoriteIds = new Set();
+
+try {
+    const saved = JSON.parse(localStorage.getItem(favoritesKey));
+    if (Array.isArray(saved)) favoriteIds = new Set(saved);
+} catch {
+    // Кнопка работает в пределах открытой страницы, если хранилище недоступно.
+}
+
+function showFavorite(button) {
+    const active = favoriteIds.has(button.dataset.favorite);
+    button.classList.toggle('is-active', active);
+    button.setAttribute('aria-pressed', String(active));
+    button.querySelector('path').setAttribute('fill', active ? 'var(--ink)' : 'none');
+}
+
 function renderProductCard(p) {
     const article = document.createElement('article');
     article.className = 'product-card';
@@ -26,6 +43,7 @@ function renderProductCard(p) {
                 </svg>
             </button>
         </div>`;
+    showFavorite(article.querySelector('[data-favorite]'));
     return article;
 }
 
@@ -58,18 +76,17 @@ function bindCardActions(grid) {
             return;
         }
 
-             // 2. Обработка кнопки "В избранное"
         const favBtn = event.target.closest('[data-favorite]');
-        if (favBtn) {
-            const isActive = favBtn.classList.toggle('is-active');
-            const svgPath = favBtn.querySelector('path');
-            
-            if (isActive) {
-                svgPath.setAttribute('fill', 'var(--ink)'); // Заливаем черным (или var(--signal))
-            } else {
-                svgPath.setAttribute('fill', 'none');
-            }
-            return;
+        if (!favBtn) return;
+        const id = favBtn.dataset.favorite;
+        if (favoriteIds.has(id)) favoriteIds.delete(id);
+        else favoriteIds.add(id);
+
+        showFavorite(favBtn);
+        try {
+            localStorage.setItem(favoritesKey, JSON.stringify([...favoriteIds]));
+        } catch {
+            // Отметка уже обновлена на странице.
         }
     });
 }

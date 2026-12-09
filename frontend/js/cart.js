@@ -6,7 +6,8 @@
     window.__stroybaseCart = true;
 
     const state = { items: [], orders: [], auth: false, error: null, loading: true };
-    const syncTimers = new Map();
+    let pendingChanges = Promise.resolve();
+    const failedQuantities = new Set();
     const orderDetails = new Map();
     let els = {};
     let toastTimer = null;
@@ -51,7 +52,7 @@
         els.toastUndo.addEventListener('click', async () => {
             const action = undoAction;
             hideToast();
-            if (action) await action();
+            if (action && !checkoutBusy) await queueCartChange(action);
         });
         els.body.addEventListener('click', onTableClick);
         els.body.addEventListener('change', onTableChange);
@@ -63,6 +64,7 @@
 
     // ---------- Загрузка и рендер ----------
     async function loadCart() {
+        failedQuantities.clear();
         state.loading = true; state.error = null; state.auth = false;
         render();
         try {
@@ -130,6 +132,7 @@
 
     // ---------- Количество ----------
     function onTableClick(event) {
+        if (checkoutBusy) return;
         const btn = event.target.closest('[data-action]');
         if (!btn) return;
         const id = Number(btn.closest('tr').dataset.id);
@@ -137,11 +140,11 @@
         if (!item) return;
         if (btn.dataset.action === 'dec') setQty(id, item.quantity - 1);
         else if (btn.dataset.action === 'inc') setQty(id, item.quantity + 1);
-        else if (btn.dataset.action === 'remove') removeItem(id);
+        else if (btn.dataset.action === 'remove') queueCartChange(() => removeItem(id));
     }
 
     function onTableChange(event) {
-        if (!event.target.matches('.cart-qty-input')) return;
+        if (checkoutBusy || !event.target.matches('.cart-qty-input')) return;
         setQty(Number(event.target.dataset.id), Number(event.target.value) || 1);
     }
 
@@ -157,25 +160,20 @@
             row.querySelector('.item-total').textContent = rub(item.price * qty);
         }
         updateTotal(true);
-        clearTimeout(syncTimers.get(id));
-        syncTimers.set(id, setTimeout(() => syncQuantity(id, qty), 350));
-    }
-
-    async function syncQuantity(id, qty) {
-        try {
+        queueCartChange(async () => {
             try {
                 await apiFetch('/api/cart/' + id, { method: 'PATCH', body: JSON.stringify({ quantity: qty }) });
+                failedQuantities.delete(id);
             } catch (e) {
-                // Если бэкенд без PATCH — удаляем и добавляем заново.
-                if (/404|405|Method Not Allowed/.test(e.message)) {
-                    await apiFetch('/api/cart/' + id, { method: 'DELETE' });
-                    await apiFetch('/api/cart', { method: 'POST', body: JSON.stringify({ product_id: id, quantity: qty }) });
-                } else throw e;
+                failedQuantities.add(id);
+                showToast('Не удалось изменить количество: ' + e.message);
             }
-        } catch (e) {
-            showToast('Не удалось изменить количество: ' + e.message);
-            loadCart();
-        }
+        });
+    }
+
+    function queueCartChange(change) {
+        pendingChanges = pendingChanges.then(change);
+        return pendingChanges;
     }
 
     // ---------- Удаление с отменой ----------
@@ -186,9 +184,10 @@
         render();
         try {
             await apiFetch('/api/cart/' + id, { method: 'DELETE' });
+            failedQuantities.delete(id);
         } catch (e) {
             showToast('Не удалось удалить: ' + e.message);
-            loadCart();
+            await loadCart();
             return;
         }
         showToast(`«${item.name}» — удалено из корзины.`, async () => {
@@ -217,8 +216,14 @@
     }
 
     // ---------- Оформление заказа ----------
-    function openCheckout() {
-        if (!state.items.length) return;
+    async function openCheckout() {
+        await pendingChanges;
+        if (checkoutBusy || els.dialog.open || !state.items.length) return;
+        if (failedQuantities.size) {
+            await loadCart();
+            showToast('Количество обновлено с сервера. Проверьте корзину перед заказом.');
+            return;
+        }
         els.summary.replaceChildren(...state.items.map(item => {
             const li = document.createElement('li');
             li.innerHTML = `<span>${escapeHtml(item.name)} × ${item.quantity}</span><strong>${rub(item.price * item.quantity)}</strong>`;
@@ -237,6 +242,7 @@
         els.confirm.textContent = 'Оформляем…';
         els.dialogError.hidden = true;
         try {
+            await pendingChanges;
             const order = await apiFetch('/api/orders', { method: 'POST' });
             if (els.dialog.open) els.dialog.close();
             state.items = [];

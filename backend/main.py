@@ -132,18 +132,15 @@ def add_to_cart(payload: CartAddIn, user=Depends(get_current_user)):
     if product is None:
         conn.close()
         raise HTTPException(status_code=404, detail="Товар не найден")
-    existing = conn.execute(
-        "SELECT id, quantity FROM cart_items WHERE user_id = ? AND product_id = ?",
-        (user["id"], payload.product_id),
-    ).fetchone()
-    if existing:
-        conn.execute("UPDATE cart_items SET quantity = ? WHERE id = ?",
-                     (existing["quantity"] + payload.quantity, existing["id"]))
-    else:
-        conn.execute(
-            "INSERT INTO cart_items (user_id, product_id, quantity) VALUES (?, ?, ?)",
-            (user["id"], payload.product_id, payload.quantity),
-        )
+    result = conn.execute("""
+        INSERT INTO cart_items (user_id, product_id, quantity) VALUES (?, ?, ?)
+        ON CONFLICT(user_id, product_id) DO UPDATE
+        SET quantity = cart_items.quantity + excluded.quantity
+        WHERE cart_items.quantity + excluded.quantity <= 999
+    """, (user["id"], payload.product_id, payload.quantity))
+    if result.rowcount == 0:
+        conn.close()
+        raise HTTPException(status_code=409, detail="В корзине может быть не более 999 единиц товара")
     conn.commit()
     conn.close()
     return {"ok": True}
@@ -179,6 +176,7 @@ def remove_from_cart(product_id: int, user=Depends(get_current_user)):
 @app.post("/api/orders", status_code=201)
 def create_order(user=Depends(get_current_user)):
     conn = get_connection()
+    conn.execute("BEGIN IMMEDIATE")
     items = conn.execute("""
         SELECT c.product_id, c.quantity, p.price
         FROM cart_items c JOIN products p ON p.id = c.product_id

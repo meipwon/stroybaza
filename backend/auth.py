@@ -1,7 +1,6 @@
-from datetime import datetime, timedelta
 from typing import Optional
 import secrets
-from fastapi import Depends, HTTPException, status, Cookie
+from fastapi import HTTPException, status, Cookie
 from passlib.context import CryptContext
 from database import get_connection
 

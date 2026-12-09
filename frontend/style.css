@@ -201,7 +201,7 @@ main { flex: 1; width: 100%; max-width: 1200px; margin: 0 auto; padding: 2rem; }
 /* ===== Toast и диалог ===== */
 .toast { position: fixed; left: 50%; bottom: 1.25rem; transform: translateX(-50%); background: var(--ink); color: #fff; padding: 0.8rem 1.1rem; border-radius: var(--radius-sm); box-shadow: var(--shadow-hover); display: flex; gap: 1rem; align-items: center; z-index: 60; border-left: 6px solid var(--signal); max-width: min(92vw, 560px); }
 .toast-undo { background: var(--signal); color: var(--ink); border: none; font-weight: 700; padding: 0.4rem 0.8rem; border-radius: 8px; cursor: pointer; }
-.checkout-dialog { border: none; border-radius: var(--radius); padding: 1.5rem; max-width: 520px; width: calc(100vw - 2rem); box-shadow: var(--shadow-hover); background: var(--paper); color: var(--ink); }
+.checkout-dialog { position: fixed; inset: 0; margin: auto; border: none; border-radius: var(--radius); padding: 1.5rem; max-width: 520px; width: calc(100vw - 2rem); box-shadow: var(--shadow-hover); background: var(--paper); color: var(--ink); }
 .checkout-dialog::backdrop { background: rgba(36, 40, 44, 0.55); backdrop-filter: blur(2px); }
 .checkout-summary { list-style: none; margin: 1rem 0; display: flex; flex-direction: column; gap: 0.5rem; max-height: 40vh; overflow: auto; }
 .checkout-summary li { display: flex; justify-content: space-between; gap: 1rem; border-bottom: 1px solid var(--line); padding-bottom: 0.5rem; }

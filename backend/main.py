@@ -8,7 +8,7 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
 from database import get_connection, init_db
-from models import RegisterIn, LoginIn, CartAddIn, CartUpdateIn, OrderCheckoutIn
+from models import RegisterIn, LoginIn, CartAddIn, CartUpdateIn, OrderCheckoutIn, FeedbackIn
 from auth import (hash_password, verify_password, create_session, drop_session,
                   get_current_user, SESSION_COOKIE)
 from seed import seed_products
@@ -107,6 +107,16 @@ def logout(response: Response, session_token: Optional[str] = Cookie(default=Non
 @app.get("/api/me")
 def me(user=Depends(get_current_user)):
     return user
+
+
+@app.post("/api/feedback", status_code=201)
+def submit_feedback(payload: FeedbackIn):
+    with closing(get_connection()) as conn, conn:
+        conn.execute(
+            "INSERT INTO feedback_messages (name, email, message) VALUES (?, ?, ?)",
+            (payload.name, payload.email, payload.message),
+        )
+    return {"ok": True}
 
 
 # ---------- Корзина (только для авторизованных) ----------

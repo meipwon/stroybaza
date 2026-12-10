@@ -67,23 +67,22 @@
 
         <section class="contact-form-section">
             <h2>Форма обратной связи</h2>
-            <p>Отправка сообщений через сайт недоступна.</p>
             <div class="feedback-layout">
                 <div>
                     <form id="contact-form" novalidate>
                         <label for="name">Ваше имя:</label>
-                        <input type="text" id="name" name="name" required autocomplete="name">
+                        <input type="text" id="name" name="name" required minlength="2" maxlength="60" autocomplete="name">
                         <span class="field-error" id="name-error"></span>
 
-                        <label for="email">Email:</label>
-                        <input type="email" id="email" name="email" required autocomplete="email">
+                        <label for="email">Электронная почта:</label>
+                        <input type="email" id="email" name="email" required maxlength="254" autocomplete="email">
                         <span class="field-error" id="email-error"></span>
 
                         <label for="message">Сообщение:</label>
-                        <textarea id="message" name="message" rows="5" required></textarea>
+                        <textarea id="message" name="message" rows="5" required minlength="10" maxlength="2000"></textarea>
                         <span class="field-error" id="message-error"></span>
 
-                        <button type="submit" class="btn">Проверить поля</button>
+                        <button type="submit" class="btn">Отправить</button>
                     </form>
                     <p class="form-status" id="contact-status" role="status" hidden></p>
                 </div>
@@ -99,11 +98,11 @@
     <footer>
         <p>&copy; 2026 СтройБаза. Все права защищены.</p>
     </footer>
-    <script src="js/site-language.js?v=87993572" defer></script>
-    <script src="js/api.js" defer></script>
-    <script src="js/auth.js?v=544299c5" defer></script>
+    <script src="js/site-language.js?v=6bfe5dad" defer></script>
+    <script src="js/api.js?v=4668c53e" defer></script>
+    <script src="js/auth.js?v=e3a846db" defer></script>
     <script src="js/validation.js" defer></script>
-    <script src="js/contact-form.js?v=8aba48db" defer></script>
+    <script src="js/contact-form.js?v=25aee21b" defer></script>
     <script src="js/delivery-info.js?v=1cc9789f" defer></script>
     <script src="js/menu.js?v=edb5c019" defer></script>
 </body>

@@ -28,6 +28,7 @@ async function apiFetch(path, options = {}) {
         }
         const error = new Error(message);
         error.status = response.status;
+        error.field = Array.isArray(data?.detail) ? data.detail[0]?.loc?.at(-1) : undefined;
         throw error;
     }
     return data;

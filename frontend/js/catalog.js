@@ -14,6 +14,7 @@ async function initCatalog() {
     let products = null;
     let latestRequest = 0;
     let currencyRates = null;
+    let preferredCurrency = siteCurrency;
 
     async function loadProducts() {
         const request = ++latestRequest;
@@ -40,7 +41,7 @@ async function initCatalog() {
         const normalize = (value) => value.toLocaleLowerCase('ru').replaceAll('ё', 'е');
         const query = normalize(searchInput.value.trim());
         const matches = products.filter((product) =>
-            normalize(product.name).includes(query) &&
+            [product.name, translate(product.name)].some(name => normalize(name).includes(query)) &&
             (!favoritesOnly.checked || favoriteIds.has(String(product.id)))
         );
         grid.replaceChildren(...matches.map(renderProductCard));
@@ -71,10 +72,25 @@ async function initCatalog() {
         currencySelect.disabled = true;
         try {
             currencyRates = await fetchCurrencyRates();
+            for (const option of currencySelect.options) {
+                option.disabled = !currencyRates.rates[option.value];
+            }
+            if (!currencyRates.rates[preferredCurrency]) {
+                currencySelect.value = 'RUB';
+                currencySelect.disabled = false;
+                ratesStatus.classList.remove('is-loading');
+                ratesStatus.classList.add('is-error');
+                ratesStatus.textContent = 'Не удалось загрузить курсы. Цены в рублях.';
+                ratesRetry.hidden = false;
+                renderPrices();
+                return;
+            }
+            currencySelect.value = preferredCurrency;
             currencySelect.disabled = false;
+            renderPrices();
             ratesStatus.classList.remove('is-loading', 'is-error');
             ratesStatus.textContent = 'Курсы ЦБ РФ на ' +
-                currencyRates.date.toLocaleDateString('ru-RU');
+                currencyRates.date.toLocaleDateString(siteLocale);
         } catch {
             currencyRates = null;
             currencySelect.value = 'RUB';
@@ -100,7 +116,10 @@ async function initCatalog() {
         (grid.querySelector('[data-favorite]') || favoritesOnly).focus();
     });
 
-    currencySelect.addEventListener('change', renderPrices);
+    currencySelect.addEventListener('change', () => {
+        preferredCurrency = currencySelect.value;
+        renderPrices();
+    });
     ratesRetry.addEventListener('click', loadRates);
 
     bindCardActions(grid);

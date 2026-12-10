@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Контакты | СтройБаза</title>
-    <link rel="stylesheet" href="style.css?v=7d13e516">
+    <link rel="stylesheet" href="style.css?v=6095585e">
 </head>
 <body>
     <header>
@@ -19,6 +19,13 @@
             <a class="mobile-cart" href="cart.html">Корзина</a>
             <div id="auth-slot" class="auth-slot"><a href="login.html">Войти</a></div>
             <button class="menu-toggle" type="button" aria-expanded="false" aria-controls="main-nav-links" hidden>Меню</button>
+            <select id="site-language" class="language-switch" aria-label="Язык / Language">
+                <option value="ru">RU</option>
+                <option value="en">EN</option>
+                <option value="zh" aria-label="中文">中文</option>
+                <option value="ja" aria-label="日本語">JA</option>
+                <option value="kk" aria-label="Қазақша">KK</option>
+            </select>
         </nav>
     </header>
 
@@ -91,6 +98,7 @@
     <footer>
         <p>&copy; 2026 СтройБаза. Все права защищены.</p>
     </footer>
+    <script src="js/site-language.js?v=4df23c77" defer></script>
     <script src="js/api.js" defer></script>
     <script src="js/auth.js?v=544299c5" defer></script>
     <script src="js/validation.js" defer></script>

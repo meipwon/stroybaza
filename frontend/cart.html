@@ -5,13 +5,14 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Корзина и расчет | СтройБаза</title>
     <link rel="icon" type="image/svg+xml" href="logo.svg">
-    <link rel="stylesheet" href="style.css?v=ed9e3341">
+    <link rel="stylesheet" href="style.css?v=6095585e">
+    <script src="js/site-language.js?v=4df23c77" defer></script>
     <script src="js/api.js" defer></script>
     <script src="js/auth.js?v=544299c5" defer></script>
-    <script src="js/currency.js" defer></script>
+    <script src="js/currency.js?v=dbe3e48d" defer></script>
     <script src="js/validation.js" defer></script>
-    <script src="js/calculator.js?v=4e568179" defer></script>
-    <script src="js/cart.js?v=ad539ba6" defer></script>
+    <script src="js/calculator.js?v=553c305e" defer></script>
+    <script src="js/cart.js?v=11ae518a" defer></script>
 </head>
 <body>
 <header>
@@ -28,7 +29,14 @@
         <a class="mobile-cart" href="cart.html" aria-current="page">Корзина</a>
         <div id="auth-slot" class="auth-slot"><a href="login.html">Войти</a></div>
         <button class="menu-toggle" type="button" aria-expanded="false" aria-controls="main-nav-links" hidden>Меню</button>
-    </nav>
+        <select id="site-language" class="language-switch" aria-label="Язык / Language">
+                <option value="ru">RU</option>
+                <option value="en">EN</option>
+                <option value="zh" aria-label="中文">中文</option>
+                <option value="ja" aria-label="日本語">JA</option>
+                <option value="kk" aria-label="Қазақша">KK</option>
+            </select>
+        </nav>
 </header>
 
 <main>
@@ -36,6 +44,7 @@
 
     <section class="cart-section" aria-labelledby="cart-title">
         <h2 id="cart-title">Выбранные товары</h2>
+        <p>Суммы заказа и калькулятора указаны в рублях.</p>
         <p id="cart-status" class="rates-status" aria-live="polite"></p>
 
         <div id="cart-auth" class="form-status is-error" hidden>

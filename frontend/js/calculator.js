@@ -32,11 +32,19 @@ function calculatePlaster(areaM2, thicknessCm) {
 }
 
 function formatNumber(value) {
-    return new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 2 }).format(value);
+    return new Intl.NumberFormat(siteLocale, { maximumFractionDigits: 2 }).format(value);
 }
 
 // Шаги расчёта: формула, подстановка чисел и результат каждого действия.
 function buildCalculationSteps(r) {
+    if (siteLanguage !== 'ru') {
+        return [
+            `Coverage per m²: ${CONSUMPTION_KG_PER_M2_PER_CM} kg × ${formatNumber(r.thicknessCm)} cm = ${formatNumber(r.kgPerM2)} kg/m².`,
+            `Plaster needed: ${formatNumber(r.kgPerM2)} kg/m² × ${formatNumber(r.areaM2)} m² = ${formatNumber(r.totalKg)} kg.`,
+            `Bags needed: ${formatNumber(r.totalKg)} kg ÷ ${BAG_WEIGHT_KG} kg = ${formatNumber(r.bagsExact)}. Round up to ${r.bags}.`,
+            `Cost: ${r.bags} × ${formatPrice(BAG_PRICE_RUB, 'RUB')} = ${formatPrice(r.costRub, 'RUB')}.`,
+        ];
+    }
     return [
         'Расход на 1 м² при слое ' + formatNumber(r.thicknessCm) + ' см: ' +
             CONSUMPTION_KG_PER_M2_PER_CM + ' кг × ' + formatNumber(r.thicknessCm) + ' см = ' +
@@ -55,6 +63,10 @@ function showCalculationResult(container, result) {
     summary.textContent = 'Потребуется около ' + Math.ceil(result.totalKg) + ' кг штукатурки. ' +
         'Мешков по ' + BAG_WEIGHT_KG + ' кг: ' + result.bags + '. ' +
         'Стоимость: ' + formatPrice(result.costRub, 'RUB') + '.';
+
+    if (siteLanguage !== 'ru') {
+        summary.textContent = `You need about ${Math.ceil(result.totalKg)} kg of plaster, or ${result.bags} bags of ${BAG_WEIGHT_KG} kg. Total: ${formatPrice(result.costRub, 'RUB')}.`;
+    }
 
     const title = document.createElement('p');
     title.className = 'calc-steps-title';
@@ -116,6 +128,9 @@ function initCalculator() {
     const resultBox = document.getElementById('calc-result');
 
     clearErrorOnInput(form);
+    form.addEventListener('input', () => {
+        resultBox.textContent = 'Результат расчета появится здесь.';
+    });
 
     const example = document.getElementById('calc-example');
     example.addEventListener('click', () => {

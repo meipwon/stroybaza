@@ -335,7 +335,7 @@
 
     function formatDate(sql) {
         const d = new Date(String(sql).replace(' ', 'T') + 'Z');
-        return isNaN(d) ? sql : d.toLocaleString('ru-RU', {
+        return isNaN(d) ? sql : d.toLocaleString(siteLocale, {
             day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit',
         });
     }
@@ -395,6 +395,7 @@
                 row.appendChild(title);
             }
             const text = document.createElement('span');
+            if (label === 'Адрес' && info?.method === 'delivery') text.dataset.userText = '';
             text.textContent = value;
             row.appendChild(text);
             list.appendChild(row);

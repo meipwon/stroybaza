@@ -136,9 +136,7 @@ const englishText = new Map(`
 Доставка|Delivery
 Адрес доставки|Delivery address
 Москва, ул. Примерная, д. 10|10 Example Street, Moscow
-Учебный заказ. Используйте вымышленный адрес. Оплата и выдача товара имитируются.|Demo order. Use a fictional address. Payment and fulfillment are simulated.
 Суммы заказа и калькулятора указаны в рублях.|Order totals and calculator estimates are shown in rubles.
-Учебный заказ|Demo order
 Отмена|Cancel
 Подтвердить заказ|Confirm order
 Оформляем…|Placing your order…
@@ -167,12 +165,15 @@ const englishText = new Map(`
 Доставка и оплата|Delivery and payment
 Загружаем условия получения…|Loading fulfillment details…
 Адрес доставки указывается при оформлении заказа.|Enter the delivery address at checkout.
-Выдача, доставка и оплата учебных заказов имитируются.|Fulfillment, delivery and payment are simulated.
 Не удалось загрузить условия. Обновите страницу, чтобы повторить попытку.|Could not load fulfillment details. Reload the page to try again.
 Форма обратной связи|Feedback form
 Ваше имя:|Your name
 Сообщение:|Message
-Отправить|Send
+Доставка, выдача и оплата заказов недоступны.|Delivery, pickup and payment are unavailable.
+После подтверждения заказ появится в разделе «Мои заказы».|Once confirmed, your order will appear under “My orders”.
+Отправка сообщений через сайт недоступна.|Sending messages through this site is unavailable.
+Проверить поля|Check entries
+Поля заполнены верно.|Your entries are valid.
 Пример обращения|Example message
 Здравствуйте! Хочу оштукатурить стены площадью 24 м². Слой будет около 1 см. Сколько мешков гипсовой штукатурки по 30 кг понадобится? Можно ли заказать доставку?|Hello! I need to plaster 24 m² of wall with a 1 cm coat. How many 30 kg bags will I need? Is delivery available?
 Чтобы уточнить расход, укажите материал, площадь и толщину слоя.|Include the material, area and coat thickness to get a useful estimate.
@@ -383,7 +384,11 @@ const regionalText = new Map(`
 Форма обратной связи|反馈表单|お問い合わせフォーム|Кері байланыс нысаны
 Ваше имя:|姓名|お名前|Атыңыз
 Сообщение:|留言|メッセージ|Хабарлама
-Отправить|发送|送信|Жіберу
+Доставка, выдача и оплата заказов недоступны.|暂不提供配送、自提和付款服务。|配送・店頭受け取り・お支払いはご利用いただけません。|Тапсырысты жеткізу, алып кету және төлеу мүмкін емес.
+После подтверждения заказ появится в разделе «Мои заказы».|确认后，订单将显示在「我的订单」中。|確定すると、「注文履歴」に注文が表示されます。|Растағаннан кейін тапсырыс «Менің тапсырыстарым» бөлімінде көрсетіледі.
+Отправка сообщений через сайт недоступна.|暂不支持通过本网站发送留言。|このサイトからメッセージを送信することはできません。|Сайт арқылы хабарлама жіберу мүмкін емес.
+Проверить поля|检查填写内容|入力内容を確認|Өрістерді тексеру
+Поля заполнены верно.|填写内容无误。|入力内容に問題はありません。|Өрістер дұрыс толтырылған.
 Пример обращения|留言示例|問い合わせ例|Хабарлама мысалы
 Вход|登录|ログイン|Кіру
 Вход в личный кабинет|登录账户|アカウントにログイン|Аккаунтқа кіру
@@ -476,7 +481,6 @@ function translate(text) {
                 [/^Добавить в корзину \((\d+) шт\.\)$/, 'Add $1 bags to cart'],
                 [/^Добавлено в корзину: (\d+) шт\.$/, 'Added to cart: $1 bags.'],
                 [/^Сообщение слишком короткое: нужно минимум (\d+) символов\.$/, 'Enter at least $1 characters.'],
-                [/^Спасибо, (.+)! Форма заполнена верно\. Это учебная демонстрация\.$/, 'Thank you, $1! Your entries are valid. This is a demo.'],
             ];
             const pattern = patterns.find(([regex]) => regex.test(raw));
             value = pattern ? raw.replace(...pattern) : raw;

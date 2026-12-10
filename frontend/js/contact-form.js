@@ -37,6 +37,9 @@ function initContactForm() {
     const status = document.getElementById('contact-status');
 
     clearErrorOnInput(form);
+    form.addEventListener('input', () => {
+        status.hidden = true;
+    });
 
     form.addEventListener('submit', (event) => {
         event.preventDefault();
@@ -52,10 +55,8 @@ function initContactForm() {
             return;
         }
 
-        // textContent, а не innerHTML: введённое имя не должно интерпретироваться как разметка
-        status.textContent = 'Спасибо, ' + nameInput.value.trim() + '! Форма заполнена верно. Это учебная демонстрация.';
+        status.textContent = 'Поля заполнены верно.';
         status.hidden = false;
-        form.reset();
     });
 }
 

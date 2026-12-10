@@ -384,7 +384,6 @@
             ['Когда', info.estimate],
             ['Часы работы', info.hours],
             ['Оплата', info.payment],
-            ['', 'Учебный заказ'],
         ] : [['', 'Способ получения и оплата для этого заказа не указаны.']];
         for (const [label, value] of lines) {
             if (!value) continue;

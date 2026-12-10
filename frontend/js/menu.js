@@ -1,9 +1,9 @@
 const menuButton = document.querySelector('.menu-toggle');
-const menuLinks = document.getElementById('main-nav-links');
+const menuPanel = document.getElementById('main-nav-panel');
 
 function setMenuExpanded(expanded) {
     menuButton.setAttribute('aria-expanded', String(expanded));
-    menuLinks.classList.toggle('is-open', expanded);
+    menuPanel.classList.toggle('is-open', expanded);
 }
 
 menuButton.hidden = false;

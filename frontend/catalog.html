@@ -4,34 +4,48 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Каталог | СтройБаза</title>
-    <link rel="stylesheet" href="style.css?v=6095585e">
+    <link rel="stylesheet" href="style.css?v=ace66900">
 </head>
 <body>
     <header>
         <div class="logo"><a href="index.html"><img src="logo.svg" alt="Логотип СтройБаза" width="40" height="40"><span>СтройБаза</span></a></div>
         <nav aria-label="Главное меню">
-            <ul id="main-nav-links">
-                <li><a href="index.html">Главная</a></li>
-                <li><a href="catalog.html" aria-current="page">Каталог</a></li>
-                <li><a href="cart.html">Корзина</a></li>
-                <li><a href="contacts.html">Контакты</a></li>
-            </ul>
-            <a class="mobile-cart" href="cart.html">Корзина</a>
             <div id="auth-slot" class="auth-slot"><a href="login.html">Войти</a></div>
-            <button class="menu-toggle" type="button" aria-expanded="false" aria-controls="main-nav-links" hidden>Меню</button>
-            <select id="site-language" class="language-switch" aria-label="Язык / Language">
-                <option value="ru">RU</option>
-                <option value="en">EN</option>
-                <option value="zh" aria-label="中文">中文</option>
-                <option value="ja" aria-label="日本語">JA</option>
-                <option value="kk" aria-label="Қазақша">KK</option>
-            </select>
+            <button class="menu-toggle" type="button" aria-expanded="false" aria-controls="main-nav-panel" hidden>Меню</button>
+            <div class="nav-panel" id="main-nav-panel">
+                <ul id="main-nav-links">
+                    <li><a href="index.html">Главная</a></li>
+                    <li><a href="catalog.html" aria-current="page">Каталог</a></li>
+                    <li><a href="cart.html">Корзина</a></li>
+                    <li><a href="contacts.html">Контакты</a></li>
+                </ul>
+                <select id="site-language" class="language-switch" aria-label="Язык / Language">
+                    <option value="ru">RU</option>
+                    <option value="en">EN</option>
+                    <option value="zh" aria-label="中文">中文</option>
+                    <option value="ja" aria-label="日本語">JA</option>
+                    <option value="kk" aria-label="Қазақша">KK</option>
+                </select>
+            </div>
         </nav>
     </header>
 
     <main>
         <h1>Каталог стройматериалов</h1>
         
+        <div class="catalog-summary">
+            <div class="catalog-summary-heading">
+                <h2 id="catalog-results-title">Все товары</h2>
+                <p id="results-count" role="status"></p>
+            </div>
+            <div id="favorites-import" class="form-status" hidden>
+                <p>Добавить закладки из этого браузера в избранное аккаунта?</p>
+                <button class="btn" type="button" data-import>Добавить</button>
+                <button class="btn" type="button" data-dismiss>Не сейчас</button>
+            </div>
+            <p id="favorites-status" role="status"></p>
+        </div>
+
         <div class="catalog-layout">
         <section class="filters">
             <h2>Фильтры и сортировка</h2>
@@ -72,16 +86,8 @@
             </form>
         </section>
 
-        <section class="catalog-products">
-            <h2>Все товары</h2>
-            <p id="results-count" role="status"></p>
+        <section class="catalog-products" aria-labelledby="catalog-results-title">
             <p id="no-results" hidden>В этой категории пока нет товаров.</p>
-            <div id="favorites-import" class="form-status" hidden>
-                <p>Добавить закладки из этого браузера в избранное аккаунта?</p>
-                <button class="btn" type="button" data-import>Добавить</button>
-                <button class="btn" type="button" data-dismiss>Не сейчас</button>
-            </div>
-            <p id="favorites-status" role="status"></p>
             <div class="product-grid">Загружаем товары…</div>
         </section>
         </div>
@@ -90,12 +96,12 @@
     <footer>
         <p>&copy; 2026 СтройБаза. Все права защищены.</p>
     </footer>
-    <script src="js/site-language.js?v=6bfe5dad" defer></script>
+    <script src="js/site-language.js?v=7d00980e" defer></script>
     <script src="js/api.js?v=4668c53e" defer></script>
     <script src="js/auth.js?v=e3a846db" defer></script>
     <script src="js/currency.js?v=dbe3e48d" defer></script>
     <script src="js/cards.js?v=9dff21e1" defer></script>
     <script src="js/catalog.js?v=efc91012" defer></script>
-    <script src="js/menu.js?v=edb5c019" defer></script>
+    <script src="js/menu.js?v=cf57dcaa" defer></script>
 </body>
 </html>

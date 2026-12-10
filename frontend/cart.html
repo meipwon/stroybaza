@@ -5,8 +5,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Корзина и расчет | СтройБаза</title>
     <link rel="icon" type="image/svg+xml" href="logo.svg">
-    <link rel="stylesheet" href="style.css?v=6095585e">
-    <script src="js/site-language.js?v=6bfe5dad" defer></script>
+    <link rel="stylesheet" href="style.css?v=ace66900">
+    <script src="js/site-language.js?v=7d00980e" defer></script>
     <script src="js/api.js?v=4668c53e" defer></script>
     <script src="js/auth.js?v=e3a846db" defer></script>
     <script src="js/currency.js?v=dbe3e48d" defer></script>
@@ -20,23 +20,24 @@
         <a href="index.html"><img src="logo.svg" alt="Логотип СтройБаза" width="40" height="40">СтройБаза</a>
     </div>
     <nav aria-label="Основная навигация">
-        <ul id="main-nav-links">
-            <li><a href="index.html">Главная</a></li>
-            <li><a href="catalog.html">Каталог</a></li>
-            <li><a href="cart.html" aria-current="page">Корзина</a></li>
-            <li><a href="contacts.html">Контакты</a></li>
-        </ul>
-        <a class="mobile-cart" href="cart.html" aria-current="page">Корзина</a>
         <div id="auth-slot" class="auth-slot"><a href="login.html">Войти</a></div>
-        <button class="menu-toggle" type="button" aria-expanded="false" aria-controls="main-nav-links" hidden>Меню</button>
-        <select id="site-language" class="language-switch" aria-label="Язык / Language">
+        <button class="menu-toggle" type="button" aria-expanded="false" aria-controls="main-nav-panel" hidden>Меню</button>
+        <div class="nav-panel" id="main-nav-panel">
+            <ul id="main-nav-links">
+                <li><a href="index.html">Главная</a></li>
+                <li><a href="catalog.html" >Каталог</a></li>
+                <li><a href="cart.html" aria-current="page">Корзина</a></li>
+                <li><a href="contacts.html">Контакты</a></li>
+            </ul>
+            <select id="site-language" class="language-switch" aria-label="Язык / Language">
                 <option value="ru">RU</option>
                 <option value="en">EN</option>
                 <option value="zh" aria-label="中文">中文</option>
                 <option value="ja" aria-label="日本語">JA</option>
                 <option value="kk" aria-label="Қазақша">KK</option>
             </select>
-        </nav>
+        </div>
+    </nav>
 </header>
 
 <main>
@@ -143,7 +144,6 @@
         </div>
         <p id="checkout-conditions" aria-live="polite"></p>
         <p>После подтверждения заказ появится в разделе «Мои заказы».</p>
-        <p>Доставка, выдача и оплата заказов недоступны.</p>
     </div>
     <p id="checkout-error" class="field-error" role="alert" hidden></p>
     <div class="dialog-actions">
@@ -151,6 +151,6 @@
         <button type="button" id="checkout-confirm" class="btn">Подтвердить заказ</button>
     </div>
 </dialog>
-    <script src="js/menu.js?v=edb5c019" defer></script>
+    <script src="js/menu.js?v=cf57dcaa" defer></script>
 </body>
 </html>

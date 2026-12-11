@@ -335,6 +335,26 @@ input[aria-invalid="true"], textarea[aria-invalid="true"] { border-color: var(--
 @media (max-width: 800px) {
     .feedback-layout { grid-template-columns: minmax(0, 1fr); gap: 1.5rem; }
 }
+/* ===== Форма обратной связи ===== */
+.contact-form-section .feedback-layout {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: clamp(1.5rem, 3.5vw, 3rem);
+}
+#contact-form { max-width: none; gap: 1.15rem; }
+.contact-field { display: grid; gap: 0.4rem; }
+.contact-form-section .feedback-example {
+    max-width: none;
+    padding: clamp(1.125rem, 2.5vw, 1.75rem);
+    border-radius: var(--radius);
+}
+.contact-form-section .feedback-example blockquote { line-height: 1.65; }
+.contact-form-section .feedback-example p {
+    padding-top: 1rem;
+    border-top: var(--border);
+}
+@media (max-width: 720px) {
+    .contact-form-section .feedback-layout { grid-template-columns: minmax(0, 1fr); }
+}
 .checkout-dialog { max-height: 90vh; overflow-y: auto; }
 .checkout-fulfillment { display: grid; gap: 0.4rem; margin-block: 0.75rem; }
 .checkout-fulfillment input, .checkout-fulfillment select { width: 100%; }

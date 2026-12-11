@@ -341,7 +341,8 @@ input[aria-invalid="true"], textarea[aria-invalid="true"] { border-color: var(--
     gap: clamp(1.5rem, 3.5vw, 3rem);
 }
 #contact-form { max-width: none; gap: 1.15rem; }
-.contact-field { display: grid; gap: 0.4rem; }
+.contact-field, .contact-example { display: grid; gap: 0.4rem; }
+.contact-example h3 { font: inherit; font-weight: 600; }
 .contact-form-section .feedback-example {
     max-width: none;
     padding: clamp(1.125rem, 2.5vw, 1.75rem);

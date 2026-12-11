@@ -27,10 +27,10 @@ async function initCatalog() {
             if (request !== latestRequest) return;
             products = result;
             render();
-        } catch (error) {
+        } catch {
             if (request !== latestRequest) return;
             products = null;
-            resultsCount.textContent = 'Не удалось загрузить товары: ' + error.message;
+            resultsCount.textContent = 'Не удалось загрузить товары. Проверьте подключение к интернету и попробуйте ещё раз.';
             grid.replaceChildren();
             noResults.hidden = true;
         }

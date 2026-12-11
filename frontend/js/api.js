@@ -9,7 +9,7 @@ async function apiFetch(path, options = {}) {
             ...options,
         });
     } catch {
-        throw new Error('Не удалось связаться с сервером. Запустите бэкенд: uvicorn main:app --reload');
+        throw new Error('Не удалось связаться с сервером. Проверьте подключение к интернету и попробуйте ещё раз.');
     }
     if (response.status === 204) return null;
     const text = await response.text();

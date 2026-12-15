@@ -371,3 +371,13 @@ input[aria-invalid="true"], textarea[aria-invalid="true"] { border-color: var(--
     border-radius: var(--radius-sm);
     font-weight: 600;
 }
+
+.admin-actions { display: flex; flex-wrap: wrap; gap: .75rem; margin-bottom: 1rem; }
+.admin-actions [aria-pressed="true"] { background: #ffca00; color: #24282b; }
+.admin-scroll { overflow-x: auto; margin-bottom: 1rem; }
+.admin-scroll table { width: 100%; background: white; border-collapse: collapse; }
+.admin-scroll caption { text-align: left; font-size: 1.4rem; font-weight: bold; padding-block: .75rem; }
+.admin-scroll th, .admin-scroll td { text-align: left; padding: .8rem; vertical-align: top; border-bottom: 1px solid #ddd; }
+.admin-scroll td { min-width: 7rem; overflow-wrap: anywhere; white-space: pre-wrap; }
+.admin-scroll td:first-child { min-width: 3rem; }
+.admin-scroll th { background: #24282b; color: white; }

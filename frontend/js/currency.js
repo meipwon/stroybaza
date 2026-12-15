@@ -44,6 +44,6 @@ async function displayBrowsePrices(updatePrices) {
         updatePrices(amount => formatPrice(convertFromRubles(amount, siteCurrency, rates), siteCurrency));
     } catch {
         const status = document.getElementById('browse-rates-status');
-        status.textContent = translate('Не удалось загрузить курсы. Цены показаны в рублях.');
+        if (status) status.textContent = translate('Не удалось загрузить курсы. Цены показаны в рублях.');
     }
 }

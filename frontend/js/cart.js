@@ -6,7 +6,7 @@
     window.__stroybaseCart = true;
 
     const state = { items: [], orders: [], auth: false, error: null, loading: true };
-    let pendingChanges = Promise.resolve();
+    const queueCartChange = createCartQueue();
     const failedQuantities = new Set();
     const orderDetails = new Map();
     let els = {};
@@ -51,6 +51,26 @@
         };
         if (!els.body || !els.checkout) return;
 
+        const notice = document.getElementById('cart-import-notice');
+        const retryImport = document.getElementById('cart-import');
+        const params = new URLSearchParams(location.search);
+        if (params.has('limited')) {
+            notice.hidden = false;
+            notice.textContent = 'Часть товаров недоступна. Проверьте количество в корзине.';
+        }
+        retryImport.onclick = () => queueCartChange(async () => {
+            retryImport.disabled = true;
+            notice.hidden = false;
+            try {
+                const dropped = await importGuestCart();
+                notice.textContent = dropped.length ? 'Часть товаров недоступна. Проверьте количество в корзине.' : 'Товары перенесены.';
+                await loadCart();
+            } catch {
+                notice.textContent = 'Не удалось перенести товары. Повторите попытку.';
+            } finally {
+                retryImport.disabled = false;
+            }
+        });
         els.retry.addEventListener('click', loadCart);
         document.addEventListener('cartupdated', () => queueCartChange(loadCart));
         els.checkout.addEventListener('click', openCheckout);
@@ -77,12 +97,23 @@
         state.loading = true; state.error = null; state.auth = false;
         render();
         try {
-            const data = await apiFetch('/api/cart');
-            state.items = data.items || [];
+            try {
+                const data = await apiFetch('/api/cart');
+                state.items = data.items;
+            } catch (error) {
+                if (error.status !== 401) throw error;
+                state.auth = true;
+                const { items } = readGuestCart();
+                const products = Object.keys(items).length ? await apiFetch('/api/products') : [];
+                state.items = products.filter(p => items[p.id]).map(p => ({
+                    ...p, product_id: p.id, quantity: items[p.id],
+                }));
+            }
+            const retry = document.getElementById('cart-import');
+            retry.hidden = state.auth || !Object.keys(readGuestCart().items).length;
         } catch (e) {
             state.items = [];
-            if (e.message === 'Требуется вход') state.auth = true;
-            else state.error = e.message;
+            state.error = e.message;
         } finally {
             state.loading = false;
             render();
@@ -91,14 +122,14 @@
 
     function render() {
         const { loading, auth, error, items } = state;
-        const empty = !loading && !auth && !error && items.length === 0;
+        const empty = !loading && !error && items.length === 0;
         els.auth.hidden = !auth;
         els.error.hidden = !error;
         if (error) els.errorText.textContent = error;
         els.empty.hidden = !empty;
-        els.tableWrap.hidden = auth || !!error || empty;
+        els.tableWrap.hidden = !!error || empty;
         els.checkout.disabled = loading || auth || !!error || empty;
-        els.status.textContent = loading ? 'Загружаем корзину…' : (auth ? '' : 'Позиций: ' + items.length);
+        els.status.textContent = loading ? 'Загружаем корзину…' : 'Позиций: ' + items.length;
         if (loading) renderSkeleton(); else renderRows();
         updateTotal();
     }
@@ -114,13 +145,13 @@
     function renderRows() {
         els.body.innerHTML = state.items.map(item => `
             <tr data-id="${item.product_id}">
-                <td class="cell-name" data-label="Товар">${escapeHtml(item.name)}</td>
+                <td class="cell-name" data-label="Товар">${escapeHtml(item.name)}<br><small>${translate("В наличии")} · ${item.stock}</small></td>
                 <td data-label="Цена">${rub(item.price)}</td>
                 <td data-label="Количество">
                     <div class="qty-stepper">
                         <button type="button" class="qty-btn" data-action="dec" aria-label="Уменьшить количество: ${escapeHtml(item.name)}">−</button>
-                        <input class="cart-qty-input" type="number" min="1" max="999" value="${item.quantity}" data-id="${item.product_id}" aria-label="Количество: ${escapeHtml(item.name)}">
-                        <button type="button" class="qty-btn" data-action="inc" aria-label="Увеличить количество: ${escapeHtml(item.name)}">+</button>
+                        <input class="cart-qty-input" type="number" min="1" max="${Math.min(item.stock, 999)}" value="${item.quantity}" data-id="${item.product_id}" aria-label="Количество: ${escapeHtml(item.name)}">
+                        <button type="button" class="qty-btn" data-action="inc" ${item.quantity >= Math.min(999, item.stock) ? "disabled" : ""} aria-label="Увеличить количество: ${escapeHtml(item.name)}">+</button>
                     </div>
                 </td>
                 <td data-label="Сумма" class="cell-total">
@@ -161,28 +192,32 @@
         qty = Math.min(999, Math.max(1, Math.round(qty)));
         const item = state.items.find(i => i.product_id === id);
         if (!item) return;
+        if (item.stock && item.quantity > item.stock && qty < item.quantity) qty = Math.min(qty, item.stock);
+        if (!item.stock || qty > item.stock) {
+            showToast('Недостаточно товара на складе.');
+            renderRows();
+            return;
+        }
         if (item.quantity === qty) { renderRows(); return; }
         item.quantity = qty;
         const row = els.body.querySelector(`tr[data-id="${id}"]`);
         if (row) {
+            row.querySelector('[data-action="inc"]').disabled = qty >= Math.min(999, item.stock);
             row.querySelector('.cart-qty-input').value = qty;
             row.querySelector('.item-total').textContent = rub(item.price * qty);
         }
         updateTotal(true);
         queueCartChange(async () => {
             try {
-                await apiFetch('/api/cart/' + id, { method: 'PATCH', body: JSON.stringify({ quantity: qty }) });
+                if (state.auth) saveGuestCart({ ...readGuestCart().items, [id]: qty });
+                else await apiFetch('/api/cart/' + id, { method: 'PATCH', body: JSON.stringify({ quantity: qty }) });
                 failedQuantities.delete(id);
             } catch (e) {
                 failedQuantities.add(id);
+                console.error(e);
                 showToast('Не удалось изменить количество: ' + e.message);
             }
-        });
-    }
-
-    function queueCartChange(change) {
-        pendingChanges = pendingChanges.then(change);
-        return pendingChanges;
+        }, id);
     }
 
     // ---------- Удаление с отменой ----------
@@ -192,7 +227,11 @@
         state.items = state.items.filter(i => i.product_id !== id);
         render();
         try {
-            await apiFetch('/api/cart/' + id, { method: 'DELETE' });
+            if (state.auth) {
+                const { items } = readGuestCart();
+                delete items[id];
+                saveGuestCart(items);
+            } else await apiFetch('/api/cart/' + id, { method: 'DELETE' });
             failedQuantities.delete(id);
         } catch (e) {
             showToast('Не удалось удалить: ' + e.message);
@@ -201,7 +240,7 @@
         }
         showToast(`«${item.name}» — удалено из корзины.`, async () => {
             try {
-                await apiFetch('/api/cart', { method: 'POST', body: JSON.stringify({ product_id: id, quantity: item.quantity }) });
+                await addProduct(id, item.quantity, item.stock);
                 await loadCart();
             } catch (e) {
                 showToast('Не удалось вернуть товар: ' + e.message);
@@ -239,7 +278,7 @@
     }
 
     async function openCheckout() {
-        await pendingChanges;
+        await queueCartChange.idle();
         if (checkoutBusy || els.dialog.open || !state.items.length) return;
         if (failedQuantities.size) {
             await loadCart();
@@ -281,7 +320,7 @@
         els.confirm.textContent = 'Оформляем…';
         els.dialogError.hidden = true;
         try {
-            await pendingChanges;
+            await queueCartChange.idle();
             const order = await apiFetch('/api/orders', {
                 method: 'POST',
                 body: JSON.stringify({ method, address }),
@@ -308,7 +347,11 @@
                 els.success.append(' ', link);
             }
         } catch (e) {
-            if (els.dialog.open) {
+            if (e.status === 409) {
+                els.dialog.close();
+                await loadCart();
+                showToast(e.message);
+            } else if (els.dialog.open) {
                 els.dialogError.textContent = e.message;
                 els.dialogError.hidden = false;
             } else {

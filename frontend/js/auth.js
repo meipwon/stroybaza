@@ -32,6 +32,30 @@ async function renderAuthHeader() {
         location.href = 'index.html';
     });
     holder.replaceChildren(logoutBtn);
+    if (user.role === 'admin') {
+        const li = document.createElement('li');
+        const link = document.createElement('a');
+        link.href = 'admin.html';
+        link.textContent = 'Управление';
+        li.append(link);
+        document.getElementById('main-nav-links').append(li);
+    }
+}
+
+async function finishLogin() {
+    const next = new URLSearchParams(location.search).get('next');
+    try {
+        const dropped = await importGuestCart();
+        if (dropped.length) {
+            location.href = 'cart.html?limited=1';
+            return;
+        }
+    } catch {
+        location.href = 'cart.html?retry=1';
+        return;
+    }
+    location.href = /^(index|catalog|cart)\.html$|^cart\.html#calculator$|^product\.html\?id=\d+$/.test(next)
+        ? next : 'cart.html';
 }
 
 function initRegisterForm() {
@@ -60,9 +84,7 @@ function initRegisterForm() {
                 method: 'POST',
                 body: JSON.stringify({ name, email, password }),
             });
-            const next = new URLSearchParams(location.search).get('next');
-            location.href = /^(index|catalog|cart)\.html$|^cart\.html#calculator$|^product\.html\?id=\d+$/.test(next)
-                ? next : 'cart.html';
+            await finishLogin();
         } catch (error) {
             showAuthRequestError(status, error, 'Не удалось создать аккаунт. Попробуйте ещё раз.');
         }
@@ -102,9 +124,7 @@ function initLoginForm() {
                     password: password.value,
                 }),
             });
-            const next = new URLSearchParams(location.search).get('next');
-            location.href = /^(index|catalog|cart)\.html$|^cart\.html#calculator$|^product\.html\?id=\d+$/.test(next)
-                ? next : 'cart.html';
+            await finishLogin();
         } catch (error) {
             if (error.status === 422 && error.field === 'email') {
                 showFieldError(email, 'Введите email в формате name@example.ru.');

@@ -1,3 +1,4 @@
+from contextlib import closing
 import json
 from database import get_connection
 
@@ -55,16 +56,14 @@ PRODUCTS = [
 
 
 def seed_products():
-    conn = get_connection()
-    count = conn.execute("SELECT COUNT(*) FROM products").fetchone()[0]
-    if count > 0:
-        conn.close()
-        return
-    conn.executemany(
-        "INSERT INTO products (name, category, price, unit, image, description, specs) "
-        "VALUES (?, ?, ?, ?, ?, ?, ?)",
-        [(n, c, p, u, img, d, json.dumps(specs, ensure_ascii=False))
-         for (n, c, p, u, img, d, specs) in PRODUCTS],
-    )
-    conn.commit()
-    conn.close()
+    with closing(get_connection()) as conn, conn:
+        conn.execute("BEGIN IMMEDIATE")
+        count = conn.execute("SELECT COUNT(*) FROM products").fetchone()[0]
+        if count > 0:
+            return
+        conn.executemany(
+            "INSERT INTO products (name, category, price, unit, image, description, specs) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?)",
+            [(n, c, p, u, img, d, json.dumps(specs, ensure_ascii=False))
+             for (n, c, p, u, img, d, specs) in PRODUCTS],
+        )

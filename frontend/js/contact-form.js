@@ -70,6 +70,7 @@ function initContactForm() {
                 body: JSON.stringify({
                     name: nameInput.value.trim(),
                     email: emailInput.value.trim(),
+                    website: form.elements.website.value,
                     message: messageInput.value.trim(),
                 }),
             });

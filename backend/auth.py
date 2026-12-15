@@ -1,3 +1,7 @@
+from contextlib import closing
+from hashlib import sha256
+import time
+import os
 from typing import Optional
 import secrets
 from fastapi import HTTPException, status, Cookie
@@ -6,10 +10,7 @@ from database import get_connection
 
 pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
 
-# Простое in-memory хранилище сессий: token -> user_id.
-# Для учебного проекта достаточно; после рестарта сервера пользователей
-# попросят войти заново — это нормально и описано в README.
-_sessions: dict[str, int] = {}
+SESSION_TTL = 7 * 24 * 3600
 SESSION_COOKIE = "session_token"
 
 
@@ -21,28 +22,35 @@ def verify_password(plain: str, hashed: str) -> bool:
     return pwd_context.verify(plain, hashed)
 
 
-def create_session(user_id: int) -> str:
+def digest(token: str) -> str:
+    return sha256(token.encode()).hexdigest()
+
+
+def start_session(user_id, request, response):
     token = secrets.token_urlsafe(32)
-    _sessions[token] = user_id
-    return token
+    now = int(time.time())
+    with closing(get_connection()) as conn, conn:
+        conn.execute("DELETE FROM sessions WHERE expires_at <= ?", (now,))
+        conn.execute("INSERT INTO sessions VALUES (?, ?, ?)",
+                     (digest(token), user_id, now + SESSION_TTL))
+    secure = request.url.scheme == "https" or bool(os.getenv("RENDER")) or os.getenv("COOKIE_SECURE") == "1"
+    response.set_cookie(SESSION_COOKIE, token, httponly=True, samesite="lax",
+                        secure=secure, max_age=SESSION_TTL)
 
 
 def drop_session(token: str) -> None:
-    _sessions.pop(token, None)
+    with closing(get_connection()) as conn, conn:
+        conn.execute("DELETE FROM sessions WHERE token_hash = ?", (digest(token),))
 
 
 def get_current_user(session_token: Optional[str] = Cookie(default=None)):
-    if not session_token or session_token not in _sessions:
-        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED,
-                            detail="Требуется вход")
-    user_id = _sessions[session_token]
-    conn = get_connection()
-    user = conn.execute(
-        "SELECT id, email, name FROM users WHERE id = ?", (user_id,)
-    ).fetchone()
-    conn.close()
-    if user is None:
-        _sessions.pop(session_token, None)
-        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED,
-                            detail="Пользователь не найден")
-    return dict(user)
+    if session_token:
+        with closing(get_connection()) as conn:
+            user = conn.execute("""
+                SELECT u.id, u.email, u.name, u.role FROM users u
+                JOIN sessions s ON u.id = s.user_id
+                WHERE s.token_hash = ? AND s.expires_at > ?
+            """, (digest(session_token), int(time.time()))).fetchone()
+            if user:
+                return dict(user)
+    raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Требуется вход")

@@ -53,9 +53,9 @@ async function loadFavorites(grid) {
 
     if (favoritesMode !== 'account' || !guestIds.size) return;
     offer.hidden = false;
-    offer.querySelector('[data-dismiss]').addEventListener('click', () => { offer.hidden = true; });
+    offer.querySelector('[data-dismiss]').onclick = () => { offer.hidden = true; };
     const importButton = offer.querySelector('[data-import]');
-    importButton.addEventListener('click', async () => {
+    importButton.onclick = async () => {
         if (favoritesBusy) return;
         favoritesBusy = true;
         importButton.disabled = true;
@@ -81,7 +81,7 @@ async function loadFavorites(grid) {
             importButton.disabled = false;
             refreshFavoriteButtons(grid);
         }
-    });
+    };
 }
 
 function showFavorite(button) {
@@ -113,7 +113,7 @@ function renderProductCard(p) {
             </p>
         </div>
                 <div class="product-card__actions">
-            <button type="button" class="btn" data-add-to-cart="${p.id}">В корзину</button>
+            <button type="button" class="btn" data-add-to-cart="${p.id}" data-stock="${p.stock}" ${p.stock ? '': 'disabled'}>${p.stock ? 'В корзину' : 'Нет в наличии'}</button>
             <button type="button" class="btn-icon" data-favorite="${p.id}" aria-label="В избранное: ${escapeHtml(p.name)}">
                 <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true">
                     <path d="M6 3h12v18l-6-4.5L6 21z"/>
@@ -131,10 +131,7 @@ function bindCardActions(grid) {
         if (addToCartBtn) {
             const productId = Number(addToCartBtn.dataset.addToCart);
             try {
-                await apiFetch('/api/cart', {
-                    method: 'POST',
-                    body: JSON.stringify({ product_id: productId, quantity: 1 }),
-                });
+                await addProduct(productId, 1, Number(addToCartBtn.dataset.stock));
                 addToCartBtn.textContent = 'Добавлено ✓';
                 addToCartBtn.style.background = 'var(--ok)'; // Визуальный отклик
                 addToCartBtn.style.color = '#fff';
@@ -144,11 +141,7 @@ function bindCardActions(grid) {
                     addToCartBtn.style.color = '';
                 }, 1500);
             } catch (error) {
-                if (error.message === 'Требуется вход') {
-                    window.location.href = 'login.html?next=' + encodeURIComponent(location.pathname.split('/').pop() || 'index.html');
-                } else {
-                    alert(error.message);
-                }
+                document.getElementById('favorites-status').textContent = error.message;
             }
             return;
         }

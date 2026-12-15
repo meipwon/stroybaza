@@ -28,21 +28,20 @@ document.addEventListener('DOMContentLoaded', async () => {
             specs.appendChild(li);
         });
         const addBtn = container.querySelector('.btn');
+        const stock = document.createElement('p');
+        stock.textContent = p.stock ? translate('В наличии') + ' · ' + p.stock : 'Нет в наличии';
+        addBtn.before(stock);
+        addBtn.disabled = !p.stock;
+        document.querySelector('#auth-slot a')?.setAttribute('href',
+            'login.html?next=' + encodeURIComponent('product.html?id=' + p.id));
         addBtn.addEventListener('click', async (event) => {
             event.preventDefault();
             try {
-                await apiFetch('/api/cart', {
-                    method: 'POST',
-                    body: JSON.stringify({ product_id: p.id, quantity: 1 }),
-                });
+                await addProduct(p.id, 1, p.stock);
                 addBtn.textContent = 'Добавлено ✓';
                 setTimeout(() => (addBtn.textContent = 'Добавить в корзину'), 1500);
             } catch (error) {
-                if (error.message === 'Требуется вход') {
-                    window.location.href = 'login.html?next=product.html?id=' + p.id;
-                } else {
-                    alert(error.message);
-                }
+                stock.textContent = error.message;
             }
         });
     } catch (error) {

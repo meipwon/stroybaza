@@ -100,21 +100,11 @@ function showCalculationResult(container, result) {
                 product.name === 'Штукатурка гипсовая' && product.unit === 'мешок');
             if (!plaster) throw new Error('Штукатурка сейчас недоступна в каталоге.');
 
-            await apiFetch('/api/cart', {
-                method: 'POST',
-                body: JSON.stringify({ product_id: plaster.id, quantity: result.bags }),
-            });
+            await addProduct(plaster.id, result.bags, plaster.stock);
             status.textContent = 'Добавлено в корзину: ' + result.bags + ' шт.';
             document.dispatchEvent(new Event('cartupdated'));
         } catch (error) {
-            if (error.message === 'Требуется вход') {
-                const login = document.createElement('a');
-                login.href = 'login.html?next=cart.html%23calculator';
-                login.textContent = 'Войти, чтобы добавить штукатурку';
-                status.replaceChildren(login);
-            } else {
-                status.textContent = error.message;
-            }
+            status.textContent = error.message;
             action.disabled = false;
         }
     });

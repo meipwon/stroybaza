@@ -1,3 +1,5 @@
+from pydantic import UUID4
+from typing import Annotated
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, EmailStr, Field
@@ -19,6 +21,7 @@ class FeedbackIn(BaseModel):
 
     name: str = Field(min_length=2, max_length=60)
     email: EmailStr
+    website: str = ""
     message: str = Field(min_length=10, max_length=2000)
 
 
@@ -33,3 +36,9 @@ class CartUpdateIn(BaseModel):
 class OrderCheckoutIn(BaseModel):
     method: Literal["pickup", "delivery"]
     address: str = Field(default="", max_length=250)
+
+
+class CartImportIn(BaseModel):
+    import_id: UUID4
+    items: dict[Annotated[str, Field(pattern=r"^[1-9][0-9]{0,14}$")],
+                Annotated[int, Field(strict=True, ge=1, le=999)]] = Field(min_length=1, max_length=500)

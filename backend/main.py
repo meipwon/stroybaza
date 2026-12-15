@@ -3,13 +3,13 @@ import json
 from pathlib import Path
 from typing import Optional
 
-from fastapi import FastAPI, Depends, HTTPException, Response, Cookie
+from fastapi import FastAPI, Depends, HTTPException, Response, Cookie, Request
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
 from database import get_connection, init_db
-from models import RegisterIn, LoginIn, CartAddIn, CartUpdateIn, OrderCheckoutIn, FeedbackIn
-from auth import (hash_password, verify_password, create_session, drop_session,
+from models import RegisterIn, LoginIn, CartAddIn, CartUpdateIn, OrderCheckoutIn, FeedbackIn, CartImportIn
+from auth import (hash_password, verify_password, start_session, drop_session,
                   get_current_user, SESSION_COOKIE)
 from seed import seed_products
 
@@ -45,17 +45,15 @@ def list_products(category: Optional[str] = None, sort: Optional[str] = None):
         sql += " ORDER BY price DESC"
     else:
         sql += " ORDER BY id ASC"
-    conn = get_connection()
-    rows = conn.execute(sql, params).fetchall()
-    conn.close()
+    with closing(get_connection()) as conn, conn:
+        rows = conn.execute(sql, params).fetchall()
     return [row_to_product(r) for r in rows]
 
 
 @app.get("/api/products/{product_id}")
 def get_product(product_id: int):
-    conn = get_connection()
-    row = conn.execute("SELECT * FROM products WHERE id = ?", (product_id,)).fetchone()
-    conn.close()
+    with closing(get_connection()) as conn, conn:
+        row = conn.execute("SELECT * FROM products WHERE id = ?", (product_id,)).fetchone()
     if row is None:
         raise HTTPException(status_code=404, detail="Товар не найден")
     return row_to_product(row)
@@ -63,36 +61,32 @@ def get_product(product_id: int):
 
 # ---------- Пользователи ----------
 @app.post("/api/register", status_code=201)
-def register(payload: RegisterIn, response: Response):
-    conn = get_connection()
-    exists = conn.execute("SELECT id FROM users WHERE email = ?", (payload.email,)).fetchone()
-    if exists:
-        conn.close()
-        raise HTTPException(status_code=409, detail="Пользователь с таким email уже существует")
-    cur = conn.execute(
-        "INSERT INTO users (email, name, password_hash) VALUES (?, ?, ?)",
-        (payload.email, payload.name, hash_password(payload.password)),
-    )
-    conn.commit()
-    user_id = cur.lastrowid
-    conn.close()
-    token = create_session(user_id)
-    response.set_cookie(SESSION_COOKIE, token, httponly=True, samesite="lax")
+def register(payload: RegisterIn, request: Request, response: Response):
+    password_hash = hash_password(payload.password)
+    with closing(get_connection()) as conn, conn:
+        conn.execute("BEGIN IMMEDIATE")
+        exists = conn.execute("SELECT id FROM users WHERE email = ?", (payload.email,)).fetchone()
+        if exists:
+            raise HTTPException(status_code=409, detail="Пользователь с таким email уже существует")
+        cur = conn.execute(
+            "INSERT INTO users (email, name, password_hash) VALUES (?, ?, ?)",
+            (payload.email, payload.name, password_hash),
+        )
+        user_id = cur.lastrowid
+    start_session(user_id, request, response)
     return {"id": user_id, "email": payload.email, "name": payload.name}
 
 
 @app.post("/api/login")
-def login(payload: LoginIn, response: Response):
-    conn = get_connection()
-    row = conn.execute(
-        "SELECT id, email, name, password_hash FROM users WHERE email = ?",
-        (payload.email,),
-    ).fetchone()
-    conn.close()
+def login(payload: LoginIn, request: Request, response: Response):
+    with closing(get_connection()) as conn, conn:
+        row = conn.execute(
+            "SELECT id, email, name, password_hash FROM users WHERE email = ?",
+            (payload.email,),
+        ).fetchone()
     if row is None or not verify_password(payload.password, row["password_hash"]):
         raise HTTPException(status_code=401, detail="Неверный email или пароль")
-    token = create_session(row["id"])
-    response.set_cookie(SESSION_COOKIE, token, httponly=True, samesite="lax")
+    start_session(row["id"], request, response)
     return {"id": row["id"], "email": row["email"], "name": row["name"]}
 
 
@@ -111,6 +105,8 @@ def me(user=Depends(get_current_user)):
 
 @app.post("/api/feedback", status_code=201)
 def submit_feedback(payload: FeedbackIn):
+    if payload.website:
+        return {"ok": True}
     with closing(get_connection()) as conn, conn:
         conn.execute(
             "INSERT INTO feedback_messages (name, email, message) VALUES (?, ?, ?)",
@@ -119,7 +115,35 @@ def submit_feedback(payload: FeedbackIn):
     return {"ok": True}
 
 
-# ---------- Корзина (только для авторизованных) ----------
+def require_admin(user=Depends(get_current_user)):
+    if user["role"] != "admin":
+        raise HTTPException(403, "Доступ только для администратора")
+    return user
+
+
+@app.get("/api/admin/{section}", dependencies=[Depends(require_admin)])
+def admin_list(section: str, response: Response, before: int | None = None):
+    response.headers["Cache-Control"] = "no-store"
+    if section == "orders":
+        sql = """
+            SELECT o.id, o.created_at, u.email, o.total, f.method, f.address,
+                (SELECT group_concat(p.name || ' × ' || i.quantity, ', ')
+                 FROM order_items i JOIN products p ON p.id=i.product_id
+                 WHERE i.order_id=o.id) AS items
+            FROM orders o JOIN users u ON u.id=o.user_id
+            LEFT JOIN order_fulfillment f ON f.order_id=o.id
+            WHERE (? IS NULL OR o.id < ?) ORDER BY o.id DESC LIMIT 50
+        """
+    elif section == "messages":
+        sql = """SELECT id, created_at, name, email, message FROM feedback_messages
+                 WHERE (? IS NULL OR id < ?) ORDER BY id DESC LIMIT 50"""
+    else:
+        raise HTTPException(404, "Раздел не найден")
+    with closing(get_connection()) as conn:
+        return [dict(row) for row in conn.execute(sql, (before, before))]
+
+
+# ---------- Избранное ----------
 @app.get("/api/favorites")
 def list_favorites(user=Depends(get_current_user)):
     with closing(get_connection()) as conn:
@@ -146,17 +170,53 @@ def remove_favorite(product_id: int, user=Depends(get_current_user)):
                      (user["id"], product_id))
 
 
+# ---------- Корзина ----------
+def check_stock(quantity, stock):
+    if quantity > stock:
+        raise HTTPException(409, "Недостаточно товара на складе.")
+
+
+@app.post("/api/cart/merge")
+def merge_cart(payload: CartImportIn, user=Depends(get_current_user)):
+    key = str(payload.import_id)
+    uid = user["id"]
+    with closing(get_connection()) as conn, conn:
+        conn.execute("BEGIN IMMEDIATE")
+        previous = conn.execute("SELECT * FROM cart_imports WHERE import_id=?", (key,)).fetchone()
+        if previous:
+            if previous["user_id"] != uid:
+                raise HTTPException(409, "Эта корзина уже перенесена в другой аккаунт.")
+            return {"dropped": json.loads(previous["dropped"])}
+        dropped = []
+        for pid, qty in payload.items.items():
+            row = conn.execute("""
+                SELECT p.stock, COALESCE(c.quantity, 0) AS quantity FROM products p
+                LEFT JOIN cart_items c ON c.product_id=p.id AND c.user_id=?
+                WHERE p.id=?
+            """, (uid, int(pid))).fetchone()
+            available = max(0, min(999, row["stock"]) - row["quantity"]) if row else 0
+            if qty > available:
+                dropped.append(pid)
+            if available:
+                conn.execute("""
+                    INSERT INTO cart_items(user_id, product_id, quantity) VALUES (?, ?, ?)
+                    ON CONFLICT(user_id, product_id) DO UPDATE
+                    SET quantity=cart_items.quantity+excluded.quantity
+                """, (uid, int(pid), min(qty, available)))
+        conn.execute("INSERT INTO cart_imports VALUES (?, ?, ?)", (key, uid, json.dumps(dropped)))
+    return {"dropped": dropped}
+
+
 @app.get("/api/cart")
 def get_cart(user=Depends(get_current_user)):
-    conn = get_connection()
-    rows = conn.execute("""
-        SELECT c.product_id, c.quantity, p.name, p.price, p.unit, p.image
-        FROM cart_items c
-        JOIN products p ON p.id = c.product_id
-        WHERE c.user_id = ?
-        ORDER BY c.id
-    """, (user["id"],)).fetchall()
-    conn.close()
+    with closing(get_connection()) as conn, conn:
+        rows = conn.execute("""
+            SELECT c.product_id, c.quantity, p.name, p.price, p.unit, p.image, p.stock
+            FROM cart_items c
+            JOIN products p ON p.id = c.product_id
+            WHERE c.user_id = ?
+            ORDER BY c.id
+        """, (user["id"],)).fetchall()
     items = [dict(r) for r in rows]
     total = sum(i["price"] * i["quantity"] for i in items)
     return {"items": items, "total": total}
@@ -164,48 +224,44 @@ def get_cart(user=Depends(get_current_user)):
 
 @app.post("/api/cart", status_code=201)
 def add_to_cart(payload: CartAddIn, user=Depends(get_current_user)):
-    conn = get_connection()
-    product = conn.execute("SELECT id FROM products WHERE id = ?", (payload.product_id,)).fetchone()
-    if product is None:
-        conn.close()
-        raise HTTPException(status_code=404, detail="Товар не найден")
-    result = conn.execute("""
-        INSERT INTO cart_items (user_id, product_id, quantity) VALUES (?, ?, ?)
-        ON CONFLICT(user_id, product_id) DO UPDATE
-        SET quantity = cart_items.quantity + excluded.quantity
-        WHERE cart_items.quantity + excluded.quantity <= 999
-    """, (user["id"], payload.product_id, payload.quantity))
-    if result.rowcount == 0:
-        conn.close()
-        raise HTTPException(status_code=409, detail="В корзине может быть не более 999 единиц товара")
-    conn.commit()
-    conn.close()
+    with closing(get_connection()) as conn, conn:
+        conn.execute("BEGIN IMMEDIATE")
+        product = conn.execute("SELECT stock FROM products WHERE id = ?", (payload.product_id,)).fetchone()
+        if product is None:
+            raise HTTPException(status_code=404, detail="Товар не найден")
+        check_stock(payload.quantity, product["stock"])
+        result = conn.execute("""
+            INSERT INTO cart_items (user_id, product_id, quantity) VALUES (?, ?, ?)
+            ON CONFLICT(user_id, product_id) DO UPDATE
+            SET quantity = cart_items.quantity + excluded.quantity
+            WHERE cart_items.quantity + excluded.quantity <= ?
+        """, (user["id"], payload.product_id, payload.quantity, min(999, product["stock"])))
+        if result.rowcount == 0:
+            raise HTTPException(status_code=409, detail="Недостаточно товара на складе или превышен лимит 999.")
     return {"ok": True}
 
 
 @app.patch("/api/cart/{product_id}")
 def update_cart_item(product_id: int, payload: CartUpdateIn, user=Depends(get_current_user)):
-    conn = get_connection()
-    row = conn.execute(
-        "SELECT id FROM cart_items WHERE user_id = ? AND product_id = ?",
-        (user["id"], product_id),
-    ).fetchone()
-    if row is None:
-        conn.close()
-        raise HTTPException(status_code=404, detail="Товар не найден в корзине")
-    conn.execute("UPDATE cart_items SET quantity = ? WHERE id = ?", (payload.quantity, row["id"]))
-    conn.commit()
-    conn.close()
+    with closing(get_connection()) as conn, conn:
+        conn.execute("BEGIN IMMEDIATE")
+        row = conn.execute(
+            """SELECT c.id, p.stock FROM cart_items c JOIN products p ON p.id=c.product_id
+               WHERE c.user_id = ? AND c.product_id = ?""",
+            (user["id"], product_id),
+        ).fetchone()
+        if row is None:
+            raise HTTPException(status_code=404, detail="Товар не найден в корзине")
+        check_stock(payload.quantity, row["stock"])
+        conn.execute("UPDATE cart_items SET quantity = ? WHERE id = ?", (payload.quantity, row["id"]))
     return {"ok": True}
 
 
 @app.delete("/api/cart/{product_id}")
 def remove_from_cart(product_id: int, user=Depends(get_current_user)):
-    conn = get_connection()
-    conn.execute("DELETE FROM cart_items WHERE user_id = ? AND product_id = ?",
-                 (user["id"], product_id))
-    conn.commit()
-    conn.close()
+    with closing(get_connection()) as conn, conn:
+        conn.execute("DELETE FROM cart_items WHERE user_id = ? AND product_id = ?",
+                     (user["id"], product_id))
     return {"ok": True}
 
 
@@ -241,66 +297,66 @@ def create_order(user=Depends(get_current_user), checkout: OrderCheckoutIn | Non
             if len(address) < 10:
                 raise HTTPException(status_code=422, detail="Укажите город, улицу и номер дома.")
             fulfillment["address"] = address
-    conn = get_connection()
-    conn.execute("BEGIN IMMEDIATE")
-    items = conn.execute("""
-        SELECT c.product_id, c.quantity, p.price
-        FROM cart_items c JOIN products p ON p.id = c.product_id
-        WHERE c.user_id = ?
-    """, (user["id"],)).fetchall()
-    if not items:
-        conn.close()
-        raise HTTPException(status_code=400, detail="Корзина пуста")
-    total = sum(i["price"] * i["quantity"] for i in items)
-    cur = conn.execute("INSERT INTO orders (user_id, total) VALUES (?, ?)", (user["id"], total))
-    order_id = cur.lastrowid
-    if fulfillment:
-        conn.execute("""
-            INSERT INTO order_fulfillment (order_id, method, address, estimate, hours, payment)
-            VALUES (?, ?, ?, ?, ?, ?)
-        """, (order_id, checkout.method, fulfillment["address"], fulfillment["estimate"],
-              fulfillment["hours"], CHECKOUT_PAYMENT))
-    conn.executemany(
-        "INSERT INTO order_items (order_id, product_id, quantity, price) VALUES (?, ?, ?, ?)",
-        [(order_id, i["product_id"], i["quantity"], i["price"]) for i in items],
-    )
-    conn.execute("DELETE FROM cart_items WHERE user_id = ?", (user["id"],))
-    conn.commit()
-    conn.close()
+    with closing(get_connection()) as conn, conn:
+        conn.execute("BEGIN IMMEDIATE")
+        items = conn.execute("""
+            SELECT c.product_id, c.quantity, p.price
+            FROM cart_items c JOIN products p ON p.id = c.product_id
+            WHERE c.user_id = ?
+        """, (user["id"],)).fetchall()
+        if not items:
+            raise HTTPException(status_code=400, detail="Корзина пуста")
+        for item in items:
+            changed = conn.execute("""UPDATE products SET stock=stock-?
+                                      WHERE id=? AND stock>=?""",
+                                   (item["quantity"], item["product_id"], item["quantity"]))
+            if not changed.rowcount:
+                raise HTTPException(409, "Недостаточно товара на складе. Проверьте количество в корзине.")
+        total = sum(i["price"] * i["quantity"] for i in items)
+        cur = conn.execute("INSERT INTO orders (user_id, total) VALUES (?, ?)", (user["id"], total))
+        order_id = cur.lastrowid
+        if fulfillment:
+            conn.execute("""
+                INSERT INTO order_fulfillment (order_id, method, address, estimate, hours, payment)
+                VALUES (?, ?, ?, ?, ?, ?)
+            """, (order_id, checkout.method, fulfillment["address"], fulfillment["estimate"],
+                  fulfillment["hours"], CHECKOUT_PAYMENT))
+        conn.executemany(
+            "INSERT INTO order_items (order_id, product_id, quantity, price) VALUES (?, ?, ?, ?)",
+            [(order_id, i["product_id"], i["quantity"], i["price"]) for i in items],
+        )
+        conn.execute("DELETE FROM cart_items WHERE user_id = ?", (user["id"],))
     return {"order_id": order_id, "total": total}
 
 
 @app.get("/api/orders")
 def list_orders(user=Depends(get_current_user)):
-    conn = get_connection()
-    rows = conn.execute(
-        "SELECT id, total, created_at FROM orders WHERE user_id = ? ORDER BY id DESC",
-        (user["id"],),
-    ).fetchall()
-    conn.close()
+    with closing(get_connection()) as conn, conn:
+        rows = conn.execute(
+            "SELECT id, total, created_at FROM orders WHERE user_id = ? ORDER BY id DESC",
+            (user["id"],),
+        ).fetchall()
     return [dict(r) for r in rows]
 
 
 @app.get("/api/orders/{order_id}")
 def get_order(order_id: int, user=Depends(get_current_user)):
-    conn = get_connection()
-    order = conn.execute(
-        "SELECT id, total, created_at FROM orders WHERE id = ? AND user_id = ?",
-        (order_id, user["id"]),
-    ).fetchone()
-    if order is None:
-        conn.close()
-        raise HTTPException(status_code=404, detail="Заказ не найден")
-    items = conn.execute("""
-        SELECT oi.quantity, oi.price, p.name, p.unit
-        FROM order_items oi JOIN products p ON p.id = oi.product_id
-        WHERE oi.order_id = ?
-    """, (order_id,)).fetchall()
-    fulfillment = conn.execute(
-        "SELECT method, address, estimate, hours, payment FROM order_fulfillment WHERE order_id = ?",
-        (order_id,),
-    ).fetchone()
-    conn.close()
+    with closing(get_connection()) as conn, conn:
+        order = conn.execute(
+            "SELECT id, total, created_at FROM orders WHERE id = ? AND user_id = ?",
+            (order_id, user["id"]),
+        ).fetchone()
+        if order is None:
+            raise HTTPException(status_code=404, detail="Заказ не найден")
+        items = conn.execute("""
+            SELECT oi.quantity, oi.price, p.name, p.unit
+            FROM order_items oi JOIN products p ON p.id = oi.product_id
+            WHERE oi.order_id = ?
+        """, (order_id,)).fetchall()
+        fulfillment = conn.execute(
+            "SELECT method, address, estimate, hours, payment FROM order_fulfillment WHERE order_id = ?",
+            (order_id,),
+        ).fetchone()
     return {**dict(order), "items": [dict(i) for i in items],
             "fulfillment": dict(fulfillment) if fulfillment else None}
 

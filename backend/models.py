@@ -1,3 +1,4 @@
+from decimal import Decimal
 from pydantic import UUID4
 from typing import Annotated
 from typing import Literal
@@ -42,3 +43,19 @@ class CartImportIn(BaseModel):
     import_id: UUID4
     items: dict[Annotated[str, Field(pattern=r"^[1-9][0-9]{0,14}$")],
                 Annotated[int, Field(strict=True, ge=1, le=999)]] = Field(min_length=1, max_length=500)
+
+
+class PasswordChange(BaseModel):
+    current_password: str = Field(min_length=1, max_length=128)
+    new_password: str = Field(min_length=6, max_length=72)
+
+
+class Calculation(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    area: Decimal = Field(ge=1, le=1000, decimal_places=4)
+    thickness: Decimal = Field(ge=Decimal("0.5"), le=5, decimal_places=4)
+    bag_kg: Literal[30] = 30
+
+
+class OrderStatus(BaseModel):
+    status: Literal["completed", "cancelled"]

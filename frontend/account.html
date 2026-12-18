@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Личный кабинет | СтройБаза</title>
+    <link rel="icon" type="image/svg+xml" href="logo.svg">
+    <link rel="stylesheet" href="style.css?v=4c4c581b">
+    <script src="js/site-language.js?v=fb9caddd" defer></script>
+    <script src="js/api.js?v=1bec8218" defer></script>
+    <script src="js/cart-core.js?v=cb5d70a5" defer></script>
+    <script src="js/auth.js?v=55cdd3db" defer></script>
+</head>
+<body>
+<header>
+    <div class="logo">
+        <a href="index.html"><img src="logo.svg" alt="Логотип СтройБаза" width="40" height="40">СтройБаза</a>
+    </div>
+    <nav aria-label="Основная навигация">
+        <div id="auth-slot" class="auth-slot"><a href="login.html">Войти</a></div>
+        <button class="menu-toggle" type="button" aria-expanded="false" aria-controls="main-nav-panel" hidden>Меню</button>
+        <div class="nav-panel" id="main-nav-panel">
+            <ul id="main-nav-links">
+                <li><a href="index.html">Главная</a></li>
+                <li><a href="catalog.html" >Каталог</a></li>
+                <li><a href="cart.html">Корзина</a></li>
+                <li><a href="contacts.html">Контакты</a></li>
+            </ul>
+            <select id="site-language" class="language-switch" aria-label="Язык / Language">
+                <option value="ru">RU</option>
+                <option value="en">EN</option>
+                <option value="zh" aria-label="中文">中文</option>
+                <option value="ja" aria-label="日本語">JA</option>
+                <option value="kk" aria-label="Қазақша">KK</option>
+            </select>
+        </div>
+    </nav>
+</header>
+
+<main class="account">
+    <h1>Личный кабинет</h1>
+    <p id="account-status" role="status"></p>
+    <div id="account-body" hidden>
+        <section>
+            <h2 id="profile-name" data-user-text></h2>
+            <p id="profile-email" data-user-text></p>
+            <p><span>Дата регистрации</span> · <span id="joined"></span></p>
+            <div class="account-links">
+                <a class="btn" href="cart.html#orders-section">Мои заказы</a>
+                <a class="btn" href="catalog.html?favorites=1">Избранное</a>
+                <a class="btn" id="admin-link" href="admin.html" hidden>Управление</a>
+            </div>
+        </section>
+        <section>
+            <h2>Смена пароля</h2>
+            <form id="password-form" novalidate>
+                <label for="current">Текущий пароль</label>
+                <input type="password" id="current" required autocomplete="current-password">
+                <label for="new-password">Новый пароль</label>
+                <input type="password" id="new-password" minlength="6" required autocomplete="new-password">
+                <label for="repeat">Повторите пароль</label>
+                <input type="password" id="repeat" required autocomplete="new-password">
+                <p>После смены пароля потребуется войти заново на всех устройствах.</p>
+                <p id="password-error" class="field-error" role="alert"></p>
+                <button class="btn" type="submit">Сменить пароль</button>
+            </form>
+        </section>
+        <section>
+            <h2>Сеансы</h2>
+            <div class="account-links">
+                <button class="btn" id="logout" type="button">Выйти</button>
+                <button class="btn btn-ghost" id="logout-all" type="button">Выйти на всех устройствах</button>
+            </div>
+            <p id="logout-error" role="alert"></p>
+        </section>
+    </div>
+</main>
+<script src="js/menu.js?v=cf57dcaa" defer></script>
+<script src="js/account.js?v=adaa68e4" defer></script>
+</body>
+</html>

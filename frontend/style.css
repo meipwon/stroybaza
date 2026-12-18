@@ -381,3 +381,21 @@ input[aria-invalid="true"], textarea[aria-invalid="true"] { border-color: var(--
 .admin-scroll td { min-width: 7rem; overflow-wrap: anywhere; white-space: pre-wrap; }
 .admin-scroll td:first-child { min-width: 3rem; }
 .admin-scroll th { background: #24282b; color: white; }
+
+.account { max-width: 860px; overflow-wrap: anywhere; }
+.account section { padding: clamp(1rem, 3vw, 2rem); background: white; border-radius: 1rem; margin-bottom: 1rem; }
+.account-links { display: flex; flex-wrap: wrap; gap: .75rem; margin-top: 1rem; }
+.account-links .btn { text-align: center; }
+.account [hidden] { display: none; }
+#password-form { display: grid; gap: .6rem; width: 100%; max-width: 32rem; }
+#password-form input { width: 100%; min-width: 0; }
+.order-state { background: #fff1b5; border-radius: .6rem; font-size: .9rem; padding: .3rem .6rem; }
+.order-state[data-state="cancelled"] { background: #f9dedb; }
+.order-state[data-state="completed"] { background: #daf2dd; }
+.admin-scroll .btn { display: block; padding: .45rem .7rem; margin-top: .4rem; width: max-content; }
+.order-head { flex-wrap: wrap; }
+@media (max-width: 640px) {
+    .account-links .btn { width: 100%; }
+    .order-head { display: grid; grid-template-columns: 1fr auto; gap: .5rem; font-size: .9rem; }
+    .order-date { font-size: .8rem; }
+}

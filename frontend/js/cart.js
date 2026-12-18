@@ -8,7 +8,6 @@
     const state = { items: [], orders: [], auth: false, error: null, loading: true };
     const queueCartChange = createCartQueue();
     const failedQuantities = new Set();
-    const orderDetails = new Map();
     let els = {};
     let toastTimer = null;
     let undoAction = null;
@@ -273,7 +272,8 @@
         const method = checkoutOptions.methods[els.method.value];
         els.addressField.hidden = els.method.value !== 'delivery';
         const location = method.address ? [method.address, method.hours] : [];
-        els.conditions.textContent = [...location, method.estimate, 'Оплата при получении.'].join(' · ');
+        if (els.method.value === 'delivery') location.push('Доставка бесплатная.');
+        els.conditions.textContent = [...location, method.estimate, 'Оплата при получении.'].map(translate).join(' · ');
         clearCheckoutAddressError();
     }
 
@@ -391,6 +391,7 @@
             li.innerHTML = `
                 <button type="button" class="order-head" data-order="${o.id}" aria-expanded="false">
                     <span>Заказ №${o.id}</span>
+                    <span class="order-state" data-state="${o.status}">${orderStatusText(o.status)}</span>
                     <span class="order-date">${formatDate(o.created_at)}</span>
                     <span>${rub(o.total)}</span>
                 </button>
@@ -400,6 +401,22 @@
     }
 
     async function onOrderClick(event) {
+        const cancel = event.target.closest('[data-cancel-order]');
+        if (cancel) {
+            if (!confirm(translate('Отменить заказ и вернуть товары на склад?'))) return;
+            cancel.disabled = true;
+            try {
+                await apiFetch('/api/orders/' + cancel.dataset.cancelOrder + '/cancel', { method: 'POST' });
+                els.success.hidden = true;
+                showToast('Заказ отменён.');
+            } catch (error) {
+                showToast(translate(error.message));
+            } finally {
+                await loadOrders();
+                cancel.disabled = false;
+            }
+            return;
+        }
         const head = event.target.closest('.order-head');
         if (!head) return;
         const id = Number(head.dataset.order);
@@ -408,21 +425,20 @@
         list.hidden = !opening;
         head.setAttribute('aria-expanded', String(opening));
         if (!opening) return;
-        if (!orderDetails.has(id)) {
-            try {
-                orderDetails.set(id, await apiFetch('/api/orders/' + id));
-            } catch {
-                list.innerHTML = '<li>Не удалось загрузить состав заказа.</li>';
-                return;
-            }
+        let detail;
+        try {
+            detail = await apiFetch('/api/orders/' + id);
+        } catch {
+            list.innerHTML = '<li>Не удалось загрузить состав заказа.</li>';
+            return;
         }
-        const detail = orderDetails.get(id);
         list.innerHTML = (detail.items || []).map(i =>
             `<li><span>${escapeHtml(i.name)} × ${i.quantity}</span><span>${rub(i.price * i.quantity)}</span></li>`).join('')
             || '<li>Состав пуст.</li>';
         const info = detail.fulfillment;
         const lines = info ? [
             ['Получение', info.method === 'delivery' ? 'Доставка' : 'Самовывоз'],
+            ['Доставка', info.method === 'delivery' ? 'Бесплатно' : null],
             ['Адрес', info.address],
             ['Когда', info.estimate],
             ['Часы работы', info.hours],
@@ -441,6 +457,18 @@
             text.textContent = value;
             row.appendChild(text);
             list.appendChild(row);
+        }
+        head.querySelector('.order-state').textContent = orderStatusText(detail.status);
+        head.querySelector('.order-state').dataset.state = detail.status;
+        if (detail.status === 'placed') {
+            const row = document.createElement('li');
+            const cancel = document.createElement('button');
+            cancel.type = 'button';
+            cancel.className = 'btn btn-ghost';
+            cancel.dataset.cancelOrder = id;
+            cancel.textContent = 'Отменить заказ';
+            row.append(cancel);
+            list.append(row);
         }
     }
 

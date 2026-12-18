@@ -23,15 +23,11 @@ async function renderAuthHeader() {
 
     if (!user) return;
 
-    const logoutBtn = document.createElement('button');
-    logoutBtn.type = 'button';
-
-    logoutBtn.textContent = 'Выйти';
-    logoutBtn.addEventListener('click', async () => {
-        await apiFetch('/api/logout', { method: 'POST' });
-        location.href = 'index.html';
-    });
-    holder.replaceChildren(logoutBtn);
+    const account = document.createElement('a');
+    account.href = 'account.html';
+    account.textContent = 'Кабинет';
+    account.setAttribute('aria-label', 'Личный кабинет');
+    holder.replaceChildren(account);
     if (user.role === 'admin') {
         const li = document.createElement('li');
         const link = document.createElement('a');
@@ -54,7 +50,7 @@ async function finishLogin() {
         location.href = 'cart.html?retry=1';
         return;
     }
-    location.href = /^(index|catalog|cart)\.html$|^cart\.html#calculator$|^product\.html\?id=\d+$/.test(next)
+    location.href = /^(index|catalog|cart|account)\.html$|^cart\.html#calculator$|^product\.html\?id=\d+$/.test(next)
         ? next : 'cart.html';
 }
 
@@ -95,6 +91,9 @@ function initLoginForm() {
     const form = document.getElementById('login-form');
     if (!form) return;
     const status = document.getElementById('login-status');
+    if (new URLSearchParams(location.search).has('signedout')) {
+        showAuthStatus(status, 'Все сеансы завершены. Войдите снова.');
+    }
     const email = form.elements.email;
     const password = form.elements.password;
     clearErrorOnInput(form);

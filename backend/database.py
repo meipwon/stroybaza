@@ -123,3 +123,11 @@ def init_db():
                 conn.execute("""INSERT INTO feedback_messages (id,name,email,message,created_at)
                                 SELECT id,name,email,message,created_at FROM old_feedback""")
                 conn.execute("DROP TABLE old_feedback")
+
+            if "status" not in {r["name"] for r in conn.execute("PRAGMA table_info(orders)")}:
+                conn.execute("""ALTER TABLE orders ADD COLUMN status TEXT NOT NULL DEFAULT 'placed'
+                                CHECK(status IN ('placed','cancelled','completed'))""")
+            if "product_name" not in {r["name"] for r in conn.execute("PRAGMA table_info(order_items)")}:
+                conn.execute("ALTER TABLE order_items ADD COLUMN product_name TEXT")
+                conn.execute("""UPDATE order_items SET product_name =
+                                (SELECT name FROM products WHERE products.id=order_items.product_id)""")

@@ -43,3 +43,6 @@ function escapeHtml(text) {
     div.textContent = text;
     return div.innerHTML.replaceAll('"', '&quot;').replaceAll("'", '&#39;');
 }
+function orderStatusText(status) {
+    return translate({ placed: 'Оформлен', completed: 'Выполнен', cancelled: 'Отменён' }[status]);
+}

@@ -11,6 +11,7 @@ async function initCatalog() {
     const ratesStatus = document.getElementById('rates-status');
     const ratesRetry = document.getElementById('rates-retry');
 
+    favoritesOnly.checked = new URLSearchParams(location.search).get('favorites') === '1';
     let products = null;
     let latestRequest = 0;
     let currencyRates = null;
@@ -22,6 +23,7 @@ async function initCatalog() {
             const params = new URLSearchParams({
                 category: categorySelect.value,
                 sort: sortSelect.value,
+                q: searchInput.value.trim(),
             });
             const result = await apiFetch('/api/products?' + params.toString());
             if (request !== latestRequest) return;
@@ -38,11 +40,9 @@ async function initCatalog() {
 
     function render() {
         if (!products) return;
-        const normalize = (value) => value.toLocaleLowerCase('ru').replaceAll('ё', 'е');
-        const query = normalize(searchInput.value.trim());
-        const matches = products.filter((product) =>
-            [product.name, translate(product.name)].some(name => normalize(name).includes(query)) &&
-            (!favoritesOnly.checked || favoriteIds.has(String(product.id)))
+        const query = searchInput.value.trim();
+        const matches = products.filter(product =>
+            !favoritesOnly.checked || favoriteIds.has(String(product.id))
         );
         grid.replaceChildren(...matches.map(renderProductCard));
         resultsCount.textContent = 'Найдено товаров: ' + matches.length;
@@ -105,10 +105,16 @@ async function initCatalog() {
 
     filterForm.addEventListener('submit', (event) => {
         event.preventDefault();
+        clearTimeout(searchTimer);
         loadProducts();
     });
     
-    searchInput.addEventListener('input', render);
+    let searchTimer;
+    searchInput.addEventListener('input', () => {
+        latestRequest++;
+        clearTimeout(searchTimer);
+        searchTimer = setTimeout(loadProducts, 200);
+    });
     favoritesOnly.addEventListener('change', render);
     grid.addEventListener('favoriteschange', () => {
         if (!favoritesOnly.checked) return;

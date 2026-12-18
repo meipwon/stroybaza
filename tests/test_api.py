@@ -69,7 +69,7 @@ class ShopTest(unittest.TestCase):
         self.assertEqual(self.client.patch("/api/cart/1", json={"quantity": 101}).status_code, 409)
         with self.db:
             self.db.execute("UPDATE products SET stock=1 WHERE id=2")
-        self.assertEqual(self.client.post("/api/orders").status_code, 409)
+        self.assertEqual(self.client.post("/api/orders", json={"method": "pickup"}).status_code, 409)
         self.assertEqual(self.client.get("/api/products/1").json()["stock"], 100)
         self.assertEqual(len(self.client.get("/api/cart").json()["items"]), 2)
         self.client.patch("/api/cart/2", json={"quantity": 1})
@@ -92,3 +92,75 @@ class ShopTest(unittest.TestCase):
         self.assertEqual(self.db.execute("SELECT id FROM feedback_messages").fetchone()[0], 7)
         self.assertEqual(self.client.get("/api/me").json()["role"], "user")
         self.assertEqual(self.client.get("/api/products/1").json()["stock"], 100)
+
+    def order(self):
+        self.client.post("/api/cart", json={"product_id": 1, "quantity": 3})
+        return self.client.post("/api/orders", json={"method": "pickup"}).json()["order_id"]
+
+    def test_require_method(self):
+        self.client.post("/api/cart", json={"product_id": 1, "quantity": 2})
+        for payload in (None, {}, {"method": "delivery"}, {"method": "other"}):
+            self.assertEqual(self.client.post("/api/orders", json=payload).status_code, 422)
+        self.assertEqual(self.client.get("/api/cart").json()["items"][0]["quantity"], 2)
+        self.assertFalse(self.client.get("/api/orders").json())
+
+    def test_cancel_once_and_snapshot(self):
+        number = self.order()
+        url = f"/api/orders/{number}"
+        with self.db:
+            self.db.execute("UPDATE products SET name='Updated' WHERE id=1")
+        self.assertEqual(self.client.get(url).json()["items"][0]["name"], "Цемент М500")
+        self.assertEqual(self.client.post(url + "/cancel").status_code, 200)
+        self.assertEqual(self.client.post(url + "/cancel").status_code, 409)
+        self.assertEqual(self.client.get("/api/products/1").json()["stock"], 100)
+        self.assertEqual(self.client.get(url).json()["status"], "cancelled")
+
+    def test_ownership_and_completion(self):
+        number = self.order()
+        url = f"/api/admin/orders/{number}"
+        payload = {"status": "completed"}
+        self.assertEqual(self.client.patch(url, json=payload).status_code, 403)
+        self.client.post("/api/register", json={"name":"Other", "email":"second@example.org", "password":"test-other"})
+        self.assertEqual(self.client.post(f"/api/orders/{number}/cancel").status_code, 404)
+        with self.db:
+            self.db.execute("UPDATE users SET role='admin' WHERE id=2")
+        self.assertEqual(self.client.patch(url, json=payload).status_code, 200)
+        self.assertEqual(self.client.patch(url, json={"status":"cancelled"}).status_code, 409)
+        self.assertEqual(self.client.get("/api/products/1").json()["stock"], 97)
+
+    def test_change_password(self):
+        login = {"email": "shop@example.org", "password": "only-for-tests"}
+        second = self.enterContext(TestClient(app, base_url="https://testserver"))
+        self.assertEqual(second.post("/api/login", json=login).status_code, 200)
+        change = {"current_password":"wrong", "new_password":"new-test-password"}
+        self.assertEqual(self.client.post("/api/password", json=change).status_code, 403)
+        change["current_password"] = login["password"]
+        self.assertEqual(self.client.post("/api/password", json=change).status_code, 200)
+        self.assertEqual(second.get("/api/me").status_code, 401)
+        self.assertEqual(self.client.post("/api/login", json=login).status_code, 401)
+        login["password"] = change["new_password"]
+        self.assertEqual(self.client.post("/api/login", json=login).status_code, 200)
+        second.post("/api/login", json=login)
+        self.client.post("/api/logout-all")
+        self.assertEqual(second.get("/api/me").status_code, 401)
+
+    def test_logout_flags(self):
+        header = self.client.post("/api/logout").headers["set-cookie"].lower()
+        for flag in ("secure", "httponly", "samesite=lax", "max-age=0", "path=/"):
+            self.assertIn(flag, header)
+
+    def test_calculator(self):
+        body = {"area": 24, "thickness": 1, "bag_kg": 30}
+        result = self.client.post("/api/calculator", json=body).json()
+        self.assertEqual((result["bags"], result["totalKg"], result["costRub"]), (8, 240, 3200))
+        for key, value in (("area", 0), ("thickness", 6), ("bag_kg", 40)):
+            self.assertEqual(self.client.post("/api/calculator", json={**body, key:value}).status_code, 422)
+        self.assertFalse(self.client.post("/api/calculator", json=dict(body, area=500)).json()["available"])
+        self.assertEqual(self.client.post("/api/calculator", json=dict(body, area=10)).json()["bags"], 4)
+
+    def test_search(self):
+        for q in ["ЦЕМЕНТ", "cement", "水泥", "セメント", "цементі"]:
+            result = self.client.get("/api/products", params={"q":q, "category":"dry", "sort":"price_desc"}).json()
+            self.assertEqual(len(result), 2)
+            self.assertGreaterEqual(result[0]["price"], result[1]["price"])
+        self.assertEqual(self.client.get("/api/products?q=missing-item").json(), [])

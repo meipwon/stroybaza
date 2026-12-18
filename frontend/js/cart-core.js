@@ -20,7 +20,7 @@ function createCartQueue(log = console.error) {
     return enqueue;
 }
 
-function mergeCarts(server, guest) {
+function mergeCarts(server, guest, maxQty = 999) {
     const merged = {};
     const dropped = new Set();
     for (const source of [server, guest]) {
@@ -30,11 +30,23 @@ function mergeCarts(server, guest) {
                 continue;
             }
             const sum = (merged[id] || 0) + quantity;
-            if (sum > 999) dropped.add(id);
-            merged[id] = Math.min(sum, 999);
+            if (sum > maxQty) dropped.add(id);
+            merged[id] = Math.min(sum, maxQty);
         }
     }
     return { merged, dropped: [...dropped] };
+}
+
+function mergeGuestIntoServer(server, guest, maxQty) {
+    const { merged, dropped } = mergeCarts(server, guest, maxQty);
+    return { cart: merged, dropped: dropped.map(Number).filter(Number.isSafeInteger) };
+}
+
+function canAddToCart(inCart, addQty, stock, maxQty) {
+    const next = inCart + addQty;
+    if (next > stock) return { ok: false, reason: 'stock' };
+    if (next > maxQty) return { ok: false, reason: 'limit' };
+    return { ok: true, next };
 }
 
 const guestCartKey = 'stroybaza-cart';
@@ -43,7 +55,11 @@ function readGuestCart() {
     try {
         const saved = JSON.parse(localStorage.getItem(guestCartKey));
         if (saved?.items && typeof saved.items === 'object' && !Array.isArray(saved.items)) {
-            return { import_id: saved.import_id, items: mergeCarts({}, saved.items).merged };
+            return {
+                import_id: saved.import_id,
+                pending: Boolean(saved.pending),
+                items: mergeGuestIntoServer({}, saved.items, 999).cart,
+            };
         }
     } catch {
         // Блокировка хранилища браузера не должна мешать работе с серверной корзиной.
@@ -52,6 +68,9 @@ function readGuestCart() {
 }
 
 function saveGuestCart(items) {
+    const previous = readGuestCart();
+    if (JSON.stringify(previous.items) === JSON.stringify(items)) return;
+    if (previous.pending) throw new Error('Войдите, чтобы завершить перенос корзины.');
     try {
         if (!Object.keys(items).length) return localStorage.removeItem(guestCartKey);
         localStorage.setItem(guestCartKey, JSON.stringify({ import_id: crypto.randomUUID(), items }));
@@ -63,8 +82,22 @@ function saveGuestCart(items) {
 async function importGuestCart() {
     const cart = readGuestCart();
     if (!Object.keys(cart.items).length) return [];
+    // Повтор после потери ответа отправляет тот же снимок с тем же ключом.
+    cart.import_id ??= crypto.randomUUID();
+    localStorage.setItem(guestCartKey, JSON.stringify({ ...cart, pending: true }));
     const result = await apiFetch('/api/cart/merge', { method: 'POST', body: JSON.stringify(cart) });
-    if (readGuestCart().import_id === cart.import_id) localStorage.removeItem(guestCartKey);
+    const current = readGuestCart();
+    if (current.import_id === cart.import_id) {
+        localStorage.removeItem(guestCartKey);
+    } else if (Object.keys(current.items).length) {
+        // Другая вкладка успела записать изменения. Оставляем только прирост.
+        const remaining = {};
+        for (const [id, qty] of Object.entries(current.items)) {
+            const delta = qty - (cart.items[id] || 0);
+            if (delta > 0) remaining[id] = delta;
+        }
+        saveGuestCart(remaining);
+    }
     return result.dropped;
 }
 
@@ -75,10 +108,15 @@ async function addProduct(id, quantity, stock) {
         });
     } catch (error) {
         if (error.status !== 401) throw error;
-        const { merged, dropped } = mergeCarts(readGuestCart().items, { [id]: quantity });
-        if (dropped.length || merged[id] > stock) throw new Error('Недостаточно товара на складе или превышен лимит 999.');
-        saveGuestCart(merged);
+        const { items } = readGuestCart();
+        const result = canAddToCart(items[id] || 0, quantity, stock, 999);
+        if (!result.ok) throw new Error(result.reason === 'stock'
+            ? 'Недостаточно товара на складе.' : 'Лимит на один товар — 999.');
+        saveGuestCart({ ...items, [id]: result.next });
     }
 }
 
-if (typeof module !== 'undefined') module.exports = { createCartQueue, mergeCarts };
+if (typeof module !== 'undefined') {
+    module.exports = { createCartQueue, mergeCarts, mergeGuestIntoServer, canAddToCart,
+        readGuestCart, saveGuestCart, importGuestCart };
+}

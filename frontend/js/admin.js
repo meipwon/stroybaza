@@ -5,6 +5,31 @@
     const buttons = document.querySelectorAll('[data-section]');
     let current;
     let before;
+    function renderStatus(cell, order) {
+        cell.replaceChildren(orderStatusText(order.status));
+        if (order.status !== 'placed') return;
+        for (const [value, label] of [['completed', 'Завершить'], ['cancelled', 'Отменить заказ']]) {
+            const button = document.createElement('button');
+            button.type = 'button';
+            button.className = 'btn';
+            button.textContent = translate(label);
+            button.onclick = async () => {
+                if (!confirm(translate('Изменить статус заказа?') + ' №' + order.id + ' — ' + orderStatusText(value))) return;
+                cell.querySelectorAll('button').forEach(b => b.disabled = true);
+                try {
+                    const result = await apiFetch('/api/admin/orders/' + order.id, {
+                        method: 'PATCH', body: JSON.stringify({ status: value }),
+                    });
+                    renderStatus(cell, result);
+                } catch (error) {
+                    status.textContent = translate(error.message);
+                    cell.querySelectorAll('button').forEach(b => b.disabled = false);
+                }
+            };
+            cell.append(button);
+        }
+    }
+
     async function load(section, append = false) {
         current = section;
         buttons.forEach(button => {
@@ -20,7 +45,7 @@
             table.tBodies[0].replaceChildren();
             table.tHead.replaceChildren();
             const header = table.tHead.insertRow();
-            const columns = orders ? ['Товары', 'Получение', 'Сумма'] : ['Имя', 'Сообщение'];
+            const columns = orders ? ['Товары', 'Получение', 'Сумма', 'Статус'] : ['Имя', 'Сообщение'];
             for (const label of ['№', 'Дата', 'Электронная почта', ...columns]) {
                 const th = document.createElement('th');
                 th.scope = 'col';
@@ -38,6 +63,7 @@
                     ? [row.items, row.method ? translate(method) + ' · ' + row.address : '—', row.total + ' ₽']
                     : [row.name, row.message];
                 for (const value of [row.id, date, row.email, ...details]) tr.insertCell().textContent = value;
+                if (orders) renderStatus(tr.insertCell(), row);
                 before = row.id;
             }
             table.hidden = !table.tBodies[0].rows.length;

@@ -1,9 +1,5 @@
 // Калькулятор расхода гипсовой штукатурки (страница корзины).
 
-const CONSUMPTION_KG_PER_M2_PER_CM = 10;
-const BAG_WEIGHT_KG = 30;
-const BAG_PRICE_RUB = 400;
-
 const AREA_LIMITS = { min: 1, max: 1000 };
 const THICKNESS_LIMITS = { min: 0.5, max: 5 };
 
@@ -23,50 +19,24 @@ function readNumberField(input, fieldName, limits, unit) {
     return value;
 }
 
-function calculatePlaster(areaM2, thicknessCm) {
-    const kgPerM2 = thicknessCm * CONSUMPTION_KG_PER_M2_PER_CM;
-    const totalKg = areaM2 * kgPerM2;
-    const bagsExact = totalKg / BAG_WEIGHT_KG;
-    const bags = Math.ceil(bagsExact);
-    return { areaM2, thicknessCm, kgPerM2, totalKg, bagsExact, bags, costRub: bags * BAG_PRICE_RUB };
-}
-
 function formatNumber(value) {
     return new Intl.NumberFormat(siteLocale, { maximumFractionDigits: 2 }).format(value);
 }
 
-// Шаги расчёта: формула, подстановка чисел и результат каждого действия.
 function buildCalculationSteps(r) {
-    if (siteLanguage !== 'ru') {
-        return [
-            `Coverage per m²: ${CONSUMPTION_KG_PER_M2_PER_CM} kg × ${formatNumber(r.thicknessCm)} cm = ${formatNumber(r.kgPerM2)} kg/m².`,
-            `Plaster needed: ${formatNumber(r.kgPerM2)} kg/m² × ${formatNumber(r.areaM2)} m² = ${formatNumber(r.totalKg)} kg.`,
-            `Bags needed: ${formatNumber(r.totalKg)} kg ÷ ${BAG_WEIGHT_KG} kg = ${formatNumber(r.bagsExact)}. Round up to ${r.bags}.`,
-            `Cost: ${r.bags} × ${formatPrice(BAG_PRICE_RUB, 'RUB')} = ${formatPrice(r.costRub, 'RUB')}.`,
-        ];
-    }
+    const kg = translate('кг');
     return [
-        'Расход на 1 м² при слое ' + formatNumber(r.thicknessCm) + ' см: ' +
-            CONSUMPTION_KG_PER_M2_PER_CM + ' кг × ' + formatNumber(r.thicknessCm) + ' см = ' +
-            formatNumber(r.kgPerM2) + ' кг/м².',
-        'Всего штукатурки на всю площадь: ' + formatNumber(r.kgPerM2) + ' кг/м² × ' +
-            formatNumber(r.areaM2) + ' м² = ' + formatNumber(r.totalKg) + ' кг.',
-        'Количество мешков: ' + formatNumber(r.totalKg) + ' кг ÷ ' + BAG_WEIGHT_KG + ' кг = ' +
-            formatNumber(r.bagsExact) + ', округляем вверх до ' + r.bags + '.',
-        'Стоимость: ' + r.bags + ' (число мешков) × ' + formatPrice(BAG_PRICE_RUB, 'RUB') +
-            ' (цена мешка) = ' + formatPrice(r.costRub, 'RUB') + '.',
+        formatNumber(r.areaM2) + ' × ' + formatNumber(r.thicknessCm) + ' × 10 = ' + formatNumber(r.totalKg) + ' ' + kg,
+        formatNumber(r.totalKg) + ' ' + kg + ' ÷ ' + r.bagKg + ' ' + kg + ' ≈ ' +
+            formatNumber(r.totalKg / r.bagKg) + ' → ' + r.bags,
+        r.bags + ' × ' + formatPrice(r.price, 'RUB') + ' = ' + formatPrice(r.costRub, 'RUB'),
     ];
 }
 
 function showCalculationResult(container, result) {
     const summary = document.createElement('p');
-    summary.textContent = 'Потребуется около ' + Math.ceil(result.totalKg) + ' кг штукатурки. ' +
-        'Мешков по ' + BAG_WEIGHT_KG + ' кг: ' + result.bags + '. ' +
-        'Стоимость: ' + formatPrice(result.costRub, 'RUB') + '.';
-
-    if (siteLanguage !== 'ru') {
-        summary.textContent = `You need about ${Math.ceil(result.totalKg)} kg of plaster, or ${result.bags} bags of ${BAG_WEIGHT_KG} kg. Total: ${formatPrice(result.costRub, 'RUB')}.`;
-    }
+    summary.textContent = translate('Мешков') + ': ' + result.bags + ' · ' +
+        formatPrice(result.costRub, 'RUB') + ' · ' + translate('В наличии') + ': ' + result.stock;
 
     const title = document.createElement('p');
     title.className = 'calc-steps-title';
@@ -87,20 +57,18 @@ function showCalculationResult(container, result) {
     const action = document.createElement('button');
     action.type = 'button';
     action.className = 'btn';
-    action.textContent = 'Добавить в корзину (' + result.bags + ' шт.)';
-    action.setAttribute('aria-label', 'Добавить в корзину мешки штукатурки: ' + result.bags);
+    action.textContent = translate('Добавить в корзину') + ' (' + result.bags + ')';
     const status = document.createElement('p');
     status.setAttribute('role', 'status');
+    if (!result.available) {
+        action.disabled = true;
+        status.textContent = result.bags > result.stock ? 'Недостаточно товара на складе.' : 'Лимит на один товар — 999.';
+    }
     action.addEventListener('click', async () => {
         action.disabled = true;
         status.textContent = '';
         try {
-            const products = await apiFetch('/api/products?category=dry');
-            const plaster = products.find((product) =>
-                product.name === 'Штукатурка гипсовая' && product.unit === 'мешок');
-            if (!plaster) throw new Error('Штукатурка сейчас недоступна в каталоге.');
-
-            await addProduct(plaster.id, result.bags, plaster.stock);
+            await addProduct(result.productId, result.bags, result.stock);
             status.textContent = 'Добавлено в корзину: ' + result.bags + ' шт.';
             document.dispatchEvent(new Event('cartupdated'));
         } catch (error) {
@@ -117,8 +85,10 @@ function initCalculator() {
     const thicknessInput = document.getElementById('thickness');
     const resultBox = document.getElementById('calc-result');
 
+    let request = 0;
     clearErrorOnInput(form);
     form.addEventListener('input', () => {
+        request++;
         resultBox.textContent = 'Результат расчета появится здесь.';
     });
 
@@ -130,7 +100,8 @@ function initCalculator() {
     });
 
 
-    form.addEventListener('submit', (event) => {
+    form.addEventListener('submit', async (event) => {
+        const current = ++request;
         event.preventDefault();
         clearFieldError(areaInput);
         clearFieldError(thicknessInput);
@@ -143,7 +114,16 @@ function initCalculator() {
             focusFirstInvalidField(form);
             return;
         }
-        showCalculationResult(resultBox, calculatePlaster(area, thickness));
+        resultBox.textContent = 'Загрузка…';
+        try {
+            const result = await apiFetch('/api/calculator', {
+                method: 'POST', body: JSON.stringify({ area, thickness, bag_kg: 30 }),
+            });
+            if (request === current) showCalculationResult(resultBox, result);
+        } catch (error) {
+            if (request === current) resultBox.textContent = error.status === 422
+                ? 'Проверьте данные в форме.' : error.message;
+        }
     });
 }
 
